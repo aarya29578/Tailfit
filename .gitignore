@@ -1,0 +1,75 @@
+# ==================================================
+# Python / Backend
+# ==================================================
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.env
+.env.*
+*.log
+
+# ==================================================
+# Flutter / Dart
+# ==================================================
+.dart_tool/
+.packages
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+flutter.pid
+build/
+coverage/
+
+# ==================================================
+# Android
+# ==================================================
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+android/app/src/debug/
+android/app/src/profile/
+android/app/src/release/
+
+# ==================================================
+# iOS
+# ==================================================
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/App.framework
+ios/Flutter/Generated.xcconfig
+ios/Flutter/ephemeral/
+ios/Runner.xcworkspace/
+
+# ==================================================
+# IDE / Editors
+# ==================================================
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# ==================================================
+# OS / System
+# ==================================================
+.DS_Store
+Thumbs.db
+
+# ==================================================
+# Firebase / Keys (Safety)
+# ==================================================
+google-services.json
+GoogleService-Info.plist
+
+# ==================================================
+# Tests / Temp
+# ==================================================
+tmp/
+temp/
+debug/
