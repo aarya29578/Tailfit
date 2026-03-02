@@ -4,9 +4,10 @@ from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import JSONResponse
 from typing import Optional
 
-from backend.utils.image_utils import save_temp_image
-from backend.utils.pose_utils import detect_pose_landmarks
-from backend.utils.pose_validator import validate_front_pose
+# ✅ FIXED IMPORTS (NO backend.)
+from utils.image_utils import save_temp_image
+from utils.pose_utils import detect_pose_landmarks
+from utils.pose_validator import validate_front_pose
 
 router = APIRouter()
 

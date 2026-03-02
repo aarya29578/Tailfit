@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../core/theme/app_theme.dart';
 import 'height_input_screen.dart';
@@ -87,6 +88,46 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
     delay > 0 ? startTimer() : _takePicture();
   }
 
+  Future<void> _pickFromGallery() async {
+    if (processing) return;
+
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+
+      if (image != null) {
+        final file = File(image.path);
+
+        setState(() {
+          if (capturingFront) {
+            frontPath = file.path;
+            capturingFront = false;
+          } else {
+            sidePath = file.path;
+          }
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(capturingFront
+                ? "Front photo selected"
+                : "Side photo selected"),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Gallery picker error: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to pick image: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   Future<void> _takePicture() async {
     if (!ready || _camera == null) return;
 
@@ -105,7 +146,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
     } catch (e) {
       debugPrint("Capture error: $e");
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Capture failed: $e"), backgroundColor: Colors.red),
+        SnackBar(
+            content: Text("Capture failed: $e"), backgroundColor: Colors.red),
       );
     }
 
@@ -128,14 +170,14 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
 
   Future<void> onNext() async {
     if (frontPath == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Capture your FRONT photo.")));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Capture your FRONT photo.")));
       return;
     }
 
     if (sidePath == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Capture your SIDE photo.")));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Capture your SIDE photo.")));
       return;
     }
 
@@ -179,7 +221,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
 
   Widget _cameraPreview() {
     if (!ready || _camera == null) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(
+          child: CircularProgressIndicator(color: Colors.white));
     }
 
     final previewSize = _camera!.value.previewSize;
@@ -210,7 +253,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Colors.white30),
             ),
-            child: const Icon(Icons.photo_camera, size: 34, color: Colors.white54),
+            child:
+                const Icon(Icons.photo_camera, size: 34, color: Colors.white54),
           ),
           const SizedBox(height: 6),
           Text(label, style: const TextStyle(color: Colors.white70)),
@@ -244,7 +288,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                     color: Colors.black45,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.refresh, size: 18, color: Colors.white),
+                  child:
+                      const Icon(Icons.refresh, size: 18, color: Colors.white),
                 ),
               ),
             )
@@ -262,27 +307,32 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _previewBox(frontPath, "Front"),
-              Column(
-                children: [
-                  Text(label, style: const TextStyle(color: Colors.white)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [_chip(0), _chip(3), _chip(5), _chip(10)],
-                  ),
-                ],
+              Flexible(
+                child: Column(
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 4,
+                      children: [_chip(0), _chip(3), _chip(5), _chip(10)],
+                    ),
+                  ],
+                ),
               ),
               _previewBox(sidePath, "Side"),
             ],
           ),
         ),
-
         const SizedBox(height: 10),
-
         GestureDetector(
           onTap: pressCapture,
           child: Container(
@@ -306,9 +356,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
             ),
           ),
         ),
-
         const SizedBox(height: 16),
-
         if (frontPath != null && sidePath != null)
           ElevatedButton.icon(
             onPressed: onNext,
@@ -323,7 +371,6 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
             "Capture both FRONT and SIDE full-body photos.",
             style: TextStyle(color: Colors.white70),
           ),
-
         const SizedBox(height: 16),
       ],
     );
@@ -333,13 +380,16 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
     return GestureDetector(
       onTap: () => setState(() => delay = sec),
       child: Container(
-        margin: const EdgeInsets.all(4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        margin: const EdgeInsets.all(2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: delay == sec ? AppTheme.primaryBlue : Colors.white24,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text("$sec s", style: const TextStyle(color: Colors.white)),
+        child: Text(
+          "$sec s",
+          style: const TextStyle(color: Colors.white, fontSize: 12),
+        ),
       ),
     );
   }
@@ -372,9 +422,20 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                       icon: const Icon(Icons.close, color: Colors.white),
                       onPressed: () => Navigator.pop(context),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.cameraswitch, color: Colors.white, size: 32),
-                      onPressed: switchCamera,
+                    Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.photo_library,
+                              color: Colors.white, size: 28),
+                          onPressed: _pickFromGallery,
+                          tooltip: 'Pick from gallery',
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.cameraswitch,
+                              color: Colors.white, size: 32),
+                          onPressed: switchCamera,
+                        ),
+                      ],
                     ),
                   ],
                 ),

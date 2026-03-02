@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  static const _ANDROID = 'http://192.168.0.100:8000';
+  static const _ANDROID = 'http://192.168.0.101:8000';
   static const _IOS = 'http://127.0.0.1:8000';
 
   static String? _overrideBaseUrl;
@@ -63,17 +63,14 @@ class ApiService {
   // --------------------------------------------------------------
   // MULTIPLE FILE MULTIPART
   // --------------------------------------------------------------
-  static Future<dynamic> _multipartUploadMultiple(
-      String endpoint,
-      Map<String, File> files,
-      Map<String, String> fields) async {
-
+  static Future<dynamic> _multipartUploadMultiple(String endpoint,
+      Map<String, File> files, Map<String, String> fields) async {
     final uri = Uri.parse("$baseUrl$endpoint");
     final req = http.MultipartRequest("POST", uri);
 
     for (final entry in files.entries) {
-      req.files.add(await http.MultipartFile.fromPath(
-        entry.key, entry.value.path));
+      req.files
+          .add(await http.MultipartFile.fromPath(entry.key, entry.value.path));
     }
 
     req.fields.addAll(fields);
@@ -122,7 +119,6 @@ class ApiService {
   // --------------------------------------------------------------
   static Future uploadThreeAngles(
       File front, File side, File back, double scale) async {
-
     final files = {
       "front": front,
       "side": side,
@@ -156,12 +152,9 @@ class ApiService {
     final fields = {
       "height": height.toString(),
       "height_unit": heightUnit,
-      "userId": "mobile-user",
-      "timestamp": DateTime.now().toIso8601String(),
     };
 
-    return _multipartUploadMultiple(
-        "/measure_two/upload_two", files, fields);
+    return _multipartUploadMultiple("/api/v1/measure/two", files, fields);
   }
 
   // --------------------------------------------------------------

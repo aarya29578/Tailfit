@@ -41,6 +41,7 @@ def detect_rectangle_ai(image_path: str):
     rect = order_points(box)
 
     return rect
+.
 
 
 def order_points(pts):

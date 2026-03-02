@@ -82,7 +82,7 @@ class HomeScreen extends StatelessWidget {
                       title: 'Start Measurement',
                       subtitle: 'AI-powered body scan',
                       onTap: () {
-                        Navigator.pushNamed(context, '/reference-object');
+                        Navigator.pushNamed(context, '/height-input');
                       },
                     ),
                     const SizedBox(height: AppConstants.spacingM),

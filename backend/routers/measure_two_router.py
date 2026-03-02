@@ -4,19 +4,14 @@ import traceback
 import os
 import cv2
 
-from backend.utils.image_utils import save_temp_image
-from backend.utils.pose_utils import detect_pose_landmarks
-from backend.utils.measurement_math import compute_measurements_two_angle
-from backend.utils.scale_estimator import estimate_scale_from_landmarks
+# ✅ IMPORT MODULE (NOT FUNCTION) — THIS IS THE FIX
+import utils.measurement_math as mm
+
+from utils.image_utils import save_temp_image
+from utils.pose_utils import detect_pose_landmarks
+from utils.scale_estimator import estimate_scale_from_landmarks
 
 router = APIRouter()
-
-
-def pose_quality_ok(landmarks, min_visibility=0.5):
-    if not landmarks:
-        return False
-    visible = [lm for lm in landmarks if lm.get("visibility", 0) >= min_visibility]
-    return len(visible) >= 18
 
 
 @router.post("/measure/two")
@@ -26,27 +21,47 @@ async def measure_two(
     height: float = Form(...),
     height_unit: str = Form("cm"),
 ):
-    height_cm = height * 30.48 if height_unit in ("ft", "feet") else height
-    if height_cm <= 0:
-        raise HTTPException(400, "Height must be positive")
+    # -------------------------------
+    # HEIGHT NORMALIZATION
+    # -------------------------------
+    height_cm = (
+        float(height) * 30.48
+        if height_unit.lower() in ["ft", "feet"]
+        else float(height)
+    )
 
+    if height_cm <= 0:
+        raise HTTPException(status_code=400, detail="Height must be positive")
+
+    # -------------------------------
+    # SAVE TEMP IMAGES
+    # -------------------------------
     f_path = save_temp_image(await front.read(), "front.jpg")
     s_path = save_temp_image(await side.read(), "side.jpg")
 
     try:
+        # -------------------------------
+        # LOAD FRONT IMAGE
+        # -------------------------------
         front_img = cv2.imread(f_path)
         if front_img is None:
-            raise ValueError("Invalid front image")
+            raise RuntimeError("Failed to load front image")
 
+        # -------------------------------
+        # POSE DETECTION
+        # -------------------------------
         lm_front = detect_pose_landmarks(f_path)
         lm_side = detect_pose_landmarks(s_path)
 
-        if not pose_quality_ok(lm_front):
-            raise ValueError("Front pose too weak")
-        if not pose_quality_ok(lm_side):
-            raise ValueError("Side pose too weak")
+        if lm_front is None:
+            raise RuntimeError("Front pose not detected")
+        if lm_side is None:
+            raise RuntimeError("Side pose not detected")
 
-        scale = estimate_scale_from_landmarks(
+        # -------------------------------
+        # SCALE ESTIMATION
+        # -------------------------------
+        scale_result = estimate_scale_from_landmarks(
             front_landmarks=lm_front,
             side_landmarks=lm_side,
             back_landmarks=None,
@@ -54,39 +69,50 @@ async def measure_two(
             front_image=front_img,
         )
 
-        if scale is None:
-            raise ValueError("Scale estimation failed")
+        if scale_result is None:
+            raise RuntimeError("Scale estimation failed")
 
-        mm_per_px, scale_confidence = scale
+        mm_per_px, scale_confidence = scale_result
 
-        result = compute_measurements_two_angle(
-            f_path,
-            s_path,
-            lm_front,
-            lm_side,
-            height_cm,
-            mm_per_px,
+        # -------------------------------
+        # MEASUREMENT (DEBUG GUARANTEED)
+        # -------------------------------
+        print(">>> CALLING DEBUG measurement_math.compute_measurements_two_angle <<<")
+
+        result = mm.compute_measurements_two_angle(
+            front_path=f_path,
+            side_path=s_path,
+            front_lm=lm_front,
+            side_lm=lm_side,
+            height_cm=height_cm,
+            mm_per_px=mm_per_px,
         )
 
         return {
-            "fused_measurements": result["measurements"],
-            "fused_confidences": result["reliability"],
-            "overall_confidence": result["overall_confidence"],
+            "fused_measurements": result.get("measurements", {}),
+            "fused_confidences": result.get("reliability", {}),
+            "overall_confidence": result.get("overall_confidence", 0.0),
             "scale": {
                 "source": "A4 + HEIGHT",
                 "confidence": round(scale_confidence, 3),
             },
             "height_cm": height_cm,
-            "debug_scan_id": result["debug_scan_id"],
+            "debug_scan_id": result.get("debug_scan_id"),
         }
 
     except Exception as e:
         return JSONResponse(
             status_code=500,
-            content={"error": str(e), "trace": traceback.format_exc()},
+            content={
+                "error": str(e),
+                "trace": traceback.format_exc(),
+            },
         )
 
     finally:
+        # -------------------------------
+        # CLEANUP TEMP FILES
+        # -------------------------------
         for p in (f_path, s_path):
             try:
                 os.remove(p)
