@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../models/measurement_model.dart';
+import '../providers/measurement_provider.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_input.dart';
 
@@ -14,6 +18,7 @@ class ManualEntryScreen extends StatefulWidget {
 class _ManualEntryScreenState extends State<ManualEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _controllers = {};
+  final TextEditingController _nameController = TextEditingController();
 
   final List<MeasurementField> _fields = [
     MeasurementField(
@@ -48,6 +53,34 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
         name: 'Arm Length',
         hint: 'Measure shoulder to wrist',
         icon: Icons.straighten),
+    MeasurementField(
+        name: 'Leg Length',
+        hint: 'Measure hip to floor',
+        icon: Icons.straighten),
+    MeasurementField(
+        name: 'Leg Waist',
+        hint: 'Measure around leg waist',
+        icon: Icons.straighten),
+    MeasurementField(
+        name: 'Seat',
+        hint: 'Measure around fullest part of seat',
+        icon: Icons.straighten),
+    MeasurementField(
+        name: 'Thigh',
+        hint: 'Measure around fullest part of thigh',
+        icon: Icons.straighten),
+    MeasurementField(
+        name: 'Knee',
+        hint: 'Measure around knee',
+        icon: Icons.straighten),
+    MeasurementField(
+        name: 'Bottom',
+        hint: 'Measure around bottom opening',
+        icon: Icons.straighten),
+    MeasurementField(
+        name: 'Inside Leg',
+        hint: 'Measure inside leg seam to ankle',
+        icon: Icons.straighten),
   ];
 
   @override
@@ -56,13 +89,42 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     for (var field in _fields) {
       _controllers[field.name] = TextEditingController();
     }
+    _nameController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _controllers.forEach((key, controller) {
+      controller.dispose();
+    });
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final name = _nameController.text.trim();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Manual Entry'),
+        title: name.isEmpty
+            ? const Text('Manual Entry')
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Text(
+                    'Manual Entry',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
       ),
       body: SafeArea(
         child: Column(
@@ -80,6 +142,19 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                       Text(
                         'Enter all measurements in centimeters',
                         style: AppTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: AppConstants.spacingXL),
+
+                      // Client Name Field
+                      CustomInput(
+                        label: 'Client Name',
+                        hint: 'Enter the client\'s name',
+                        controller: _nameController,
+                        keyboardType: TextInputType.name,
+                        prefixIcon: const Icon(
+                          Icons.person_outline,
+                          color: AppTheme.primaryBlue,
+                        ),
                       ),
                       const SizedBox(height: AppConstants.spacingXL),
 
@@ -166,15 +241,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                   PrimaryButton(
                     text: 'Save Measurements',
                     icon: Icons.save,
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          '/home',
-                          (route) => false,
-                        );
-                      }
-                    },
+                    onPressed: _saveMeasurements,
                   ),
                   const SizedBox(height: AppConstants.spacingM),
                   SecondaryButton(
@@ -192,6 +259,87 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _saveMeasurements() async {
+    // Collect non-empty fields
+    final Map<String, String> fieldKeyMap = {
+      'Chest': 'chest',
+      'Waist': 'waist',
+      'Hips': 'hips',
+      'Shoulder': 'shoulder',
+      'Sleeve': 'sleeve',
+      'Neck': 'neck',
+      'Inseam': 'inseam',
+      'Arm Length': 'arm_length',
+      'Leg Length': 'leg_length',
+      'Leg Waist': 'leg_waist',
+      'Seat': 'seat',
+      'Thigh': 'thigh',
+      'Knee': 'knee',
+      'Bottom': 'bottom',
+      'Inside Leg': 'inside_leg',
+    };
+
+    final Map<String, MeasurementValue> measurements = {};
+    for (final entry in fieldKeyMap.entries) {
+      final text = _controllers[entry.key]?.text.trim() ?? '';
+      if (text.isNotEmpty) {
+        final value = double.tryParse(text);
+        if (value != null) {
+          measurements[entry.value] =
+              MeasurementValue(value: value, unit: 'cm');
+        }
+      }
+    }
+
+    if (measurements.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter at least one measurement')),
+      );
+      return;
+    }
+
+    // ignore: avoid_print
+    print('[ManualEntry] Saving ${measurements.length} fields: ${measurements.keys.toList()}');
+    // ignore: avoid_print
+    print('[ManualEntry] Values: ${measurements.map((k, v) => MapEntry(k, v.value))}');
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('You must be logged in to save measurements')),
+      );
+      return;
+    }
+
+    final name = _nameController.text.trim();
+    final success =
+        await context.read<MeasurementProvider>().saveManualMeasurement(
+              userId: uid,
+              gender: 'unspecified',
+              measurements: measurements,
+              clientName: name.isNotEmpty ? name : null,
+            );
+
+    if (!mounted) return;
+
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Measurements saved!'),
+          backgroundColor: AppTheme.success,
+        ),
+      );
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+    } else {
+      final err = context.read<MeasurementProvider>().error ?? 'Failed to save';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err), backgroundColor: AppTheme.error),
+      );
+      context.read<MeasurementProvider>().clearError();
+    }
   }
 
   void _showMeasurementGuide(BuildContext context, MeasurementField field) {
@@ -223,14 +371,6 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _controllers.forEach((key, controller) {
-      controller.dispose();
-    });
-    super.dispose();
   }
 }
 

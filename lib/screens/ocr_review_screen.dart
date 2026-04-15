@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../models/measurement_model.dart';
+import '../providers/measurement_provider.dart';
 import '../widgets/custom_button.dart';
 
 class OcrReviewScreen extends StatefulWidget {
@@ -241,15 +245,7 @@ class _OcrReviewScreenState extends State<OcrReviewScreen> {
                   PrimaryButton(
                     text: 'Save Measurements',
                     icon: Icons.save,
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          '/home',
-                          (route) => false,
-                        );
-                      }
-                    },
+                    onPressed: _saveMeasurements,
                   ),
                   const SizedBox(height: AppConstants.spacingM),
                   SecondaryButton(
@@ -266,6 +262,66 @@ class _OcrReviewScreenState extends State<OcrReviewScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _saveMeasurements() async {
+    final Map<String, String> fieldKeyMap = {
+      'Chest': 'chest',
+      'Waist': 'waist',
+      'Hips': 'hips',
+      'Shoulder': 'shoulder',
+      'Sleeve': 'sleeve',
+    };
+
+    final Map<String, MeasurementValue> measurements = {};
+    for (final m in _measurements) {
+      final key = fieldKeyMap[m.name] ?? m.name.toLowerCase();
+      final value = double.tryParse(m.controller.text.trim());
+      if (value != null) {
+        measurements[key] = MeasurementValue(value: value, unit: 'cm');
+      }
+    }
+
+    if (measurements.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No valid measurements to save')),
+      );
+      return;
+    }
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You must be logged in to save')),
+      );
+      return;
+    }
+
+    final success =
+        await context.read<MeasurementProvider>().saveManualMeasurement(
+              userId: uid,
+              gender: 'unspecified',
+              measurements: measurements,
+              source: MeasurementSource.ocr,
+            );
+
+    if (!mounted) return;
+
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('OCR measurements saved!'),
+          backgroundColor: AppTheme.success,
+        ),
+      );
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+    } else {
+      final err = context.read<MeasurementProvider>().error ?? 'Failed to save';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err), backgroundColor: AppTheme.error),
+      );
+      context.read<MeasurementProvider>().clearError();
+    }
   }
 
   @override

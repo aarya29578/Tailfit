@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_input.dart';
 
@@ -16,7 +18,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
-  bool _isLoading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -125,10 +126,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: AppConstants.spacingXL),
                 PrimaryButton(
                   text: 'Sign In',
-                  isLoading: _isLoading,
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) {
+                  isLoading: context.watch<AuthProvider>().isLoading,
+                  onPressed: () async {
+                    if (!_formKey.currentState!.validate()) return;
+                    final auth = context.read<AuthProvider>();
+                    final ok = await auth.signIn(
+                      _emailController.text.trim(),
+                      _passwordController.text,
+                    );
+                    if (!mounted) return;
+                    if (ok) {
                       Navigator.pushReplacementNamed(context, '/home');
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(auth.error ?? 'Sign in failed'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
                     }
                   },
                 ),

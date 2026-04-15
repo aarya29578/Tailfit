@@ -19,32 +19,24 @@ class _HeightInputScreenState extends State<HeightInputScreen> {
   // Gender selection: 'male' or 'female'
   String? _selectedGender;
 
-  // Controllers
-  final TextEditingController _cmController = TextEditingController();
-  final TextEditingController _feetController = TextEditingController();
-  final TextEditingController _inchesController = TextEditingController();
+  // Dropdown selections
+  int? _selectedCm;           // 50 – 243
+  int? _selectedFeet;         // 1 – 8
+  int? _selectedInches = 0;   // 0 – 11
 
   @override
   void dispose() {
-    _cmController.dispose();
-    _feetController.dispose();
-    _inchesController.dispose();
     super.dispose();
   }
 
   double? _computeHeightCm() {
     if (_useCm) {
-      final cmText = _cmController.text.trim();
-      final cm = double.tryParse(cmText);
-      if (cm == null || cm <= 0) return null;
-      return cm;
+      if (_selectedCm == null) return null;
+      return _selectedCm!.toDouble();
     } else {
-      final feet = int.tryParse(_feetController.text.trim());
-      final inches = int.tryParse(_inchesController.text.trim());
-      if (feet == null || feet <= 0) return null;
-      if (inches == null || inches < 0 || inches > 11) return null;
-      final cm = feet * 30.48 + inches * 2.54;
-      return cm;
+      if (_selectedFeet == null) return null;
+      final inches = _selectedInches ?? 0;
+      return _selectedFeet! * 30.48 + inches * 2.54;
     }
   }
 
@@ -223,10 +215,10 @@ class _HeightInputScreenState extends State<HeightInputScreen> {
                   const SizedBox(height: AppConstants.spacingM),
 
                   if (_useCm) ...[
-                    TextFormField(
-                      controller: _cmController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                    // ── CM Dropdown (50 cm → 243 cm ≈ 8 feet) ────────────
+                    DropdownButtonFormField<int>(
+                      value: _selectedCm,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: 'Height (cm)',
                         filled: true,
@@ -238,66 +230,80 @@ class _HeightInputScreenState extends State<HeightInputScreen> {
                               const BorderSide(color: AppTheme.primaryBlue),
                         ),
                       ),
-                      validator: (value) {
-                        final cm = double.tryParse((value ?? '').trim());
-                        if (cm == null || cm <= 0) {
-                          return 'Enter a valid height in cm';
-                        }
-                        return null;
-                      },
+                      items: List.generate(
+                        243 - 50 + 1,
+                        (i) {
+                          final cm = 50 + i;
+                          return DropdownMenuItem(
+                            value: cm,
+                            child: Text('$cm cm'),
+                          );
+                        },
+                      ),
+                      onChanged: (v) => setState(() => _selectedCm = v),
+                      validator: (_) =>
+                          _selectedCm == null ? 'Please select a height' : null,
                     ),
                   ] else ...[
+                    // ── Feet + Inches Dropdowns ────────────────────────────
                     Row(
                       children: [
                         Expanded(
-                          child: TextFormField(
-                            controller: _feetController,
-                            keyboardType: TextInputType.number,
+                          child: DropdownButtonFormField<int>(
+                            value: _selectedFeet,
+                            isExpanded: true,
                             decoration: InputDecoration(
                               labelText: 'Feet',
                               filled: true,
                               fillColor:
                                   AppTheme.secondaryCoolMint.withOpacity(0.15),
                               border: OutlineInputBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppConstants.radiusM),
+                                borderRadius: BorderRadius.circular(
+                                    AppConstants.radiusM),
                                 borderSide: const BorderSide(
                                     color: AppTheme.primaryBlue),
                               ),
                             ),
-                            validator: (value) {
-                              final feet = int.tryParse((value ?? '').trim());
-                              if (feet == null || feet <= 0) {
-                                return 'Feet must be > 0';
-                              }
-                              return null;
-                            },
+                            items: List.generate(
+                              8, // 1 ft → 8 ft
+                              (i) => DropdownMenuItem(
+                                value: i + 1,
+                                child: Text('${i + 1} ft'),
+                              ),
+                            ),
+                            onChanged: (v) =>
+                                setState(() => _selectedFeet = v),
+                            validator: (_) => _selectedFeet == null
+                                ? 'Select feet'
+                                : null,
                           ),
                         ),
                         const SizedBox(width: AppConstants.spacingM),
                         Expanded(
-                          child: TextFormField(
-                            controller: _inchesController,
-                            keyboardType: TextInputType.number,
+                          child: DropdownButtonFormField<int>(
+                            value: _selectedInches,
+                            isExpanded: true,
                             decoration: InputDecoration(
                               labelText: 'Inches',
                               filled: true,
                               fillColor:
                                   AppTheme.secondaryCoolMint.withOpacity(0.15),
                               border: OutlineInputBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppConstants.radiusM),
+                                borderRadius: BorderRadius.circular(
+                                    AppConstants.radiusM),
                                 borderSide: const BorderSide(
                                     color: AppTheme.primaryBlue),
                               ),
                             ),
-                            validator: (value) {
-                              final inches = int.tryParse((value ?? '').trim());
-                              if (inches == null || inches < 0 || inches > 11) {
-                                return 'Inches must be 0�11';
-                              }
-                              return null;
-                            },
+                            items: List.generate(
+                              12, // 0 in → 11 in
+                              (i) => DropdownMenuItem(
+                                value: i,
+                                child: Text('$i in'),
+                              ),
+                            ),
+                            onChanged: (v) =>
+                                setState(() => _selectedInches = v),
                           ),
                         ),
                       ],

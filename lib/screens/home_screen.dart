@@ -1,10 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../models/measurement_model.dart';
+import '../providers/measurement_provider.dart';
 import '../widgets/custom_card.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        context.read<MeasurementProvider>().loadRecentMeasurements(uid);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -133,44 +153,65 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: AppConstants.spacingL),
-                    CustomCard(
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 60,
-                            height: 60,
-                            decoration: BoxDecoration(
-                              color:
-                                  AppTheme.secondaryCoolMint.withOpacity(0.3),
-                              borderRadius:
-                                  BorderRadius.circular(AppConstants.radiusM),
+                    Consumer<MeasurementProvider>(
+                      builder: (context, mp, _) {
+                        if (mp.isLoading) {
+                          return const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(AppConstants.spacingXL),
+                              child: CircularProgressIndicator(),
                             ),
-                            child: const Icon(
-                              Icons.photo,
-                              color: AppTheme.primaryBlue,
-                            ),
-                          ),
-                          const SizedBox(width: AppConstants.spacingL),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          );
+                        }
+                        if (mp.recentMeasurements.isEmpty) {
+                          return CustomCard(
+                            child: Row(
                               children: [
-                                Text(
-                                  'No measurements yet',
-                                  style: AppTheme.bodyLarge.copyWith(
-                                    fontWeight: FontWeight.w600,
+                                Container(
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.secondaryCoolMint
+                                        .withOpacity(0.3),
+                                    borderRadius: BorderRadius.circular(
+                                        AppConstants.radiusM),
+                                  ),
+                                  child: const Icon(
+                                    Icons.photo,
+                                    color: AppTheme.primaryBlue,
                                   ),
                                 ),
-                                const SizedBox(height: AppConstants.spacingXS),
-                                Text(
-                                  'Start your first measurement',
-                                  style: AppTheme.bodyMedium,
+                                const SizedBox(width: AppConstants.spacingL),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'No measurements yet',
+                                        style: AppTheme.bodyLarge.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(
+                                          height: AppConstants.spacingXS),
+                                      Text(
+                                        'Start your first measurement',
+                                        style: AppTheme.bodyMedium,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
+                          );
+                        }
+                        return Column(
+                          children: mp.recentMeasurements
+                              .map((m) => _MeasurementCard(measurement: m))
+                              .toList(),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -233,5 +274,168 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _MeasurementCard extends StatelessWidget {
+  final MeasurementModel measurement;
+
+  const _MeasurementCard({required this.measurement});
+
+  @override
+  Widget build(BuildContext context) {
+    // Pick up to 3 key measurements to preview
+    const previewOrder = [
+      'chest',
+      'bust',
+      'waist',
+      'hips',
+      'shoulder',
+      'shoulder_width',
+      'neck',
+      'inseam',
+      'sleeve',
+      'sleeve_length',
+      'arm_length',
+      'leg_length',
+      'leg_waist',
+      'seat',
+      'thigh',
+      'knee',
+      'bottom',
+      'inside_leg',
+    ];
+    final previews = previewOrder
+        .where((k) => measurement.measurements.containsKey(k))
+        .take(3)
+        .map((k) {
+      final mv = measurement.measurements[k]!;
+      final label = _fieldLabel(k);
+      return '$label: ${mv.value.toStringAsFixed(1)} ${mv.unit}';
+    }).toList();
+
+    final dateStr = _formatDate(measurement.createdAt);
+    final sourceLabel = measurement.source == MeasurementSource.manual
+        ? 'Manual'
+        : measurement.source == MeasurementSource.ocr
+            ? 'OCR'
+            : 'AI Scan';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppConstants.spacingM),
+      child: CustomCard(
+        child: Row(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: AppTheme.primaryBlue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(AppConstants.radiusM),
+              ),
+              child: const Icon(
+                Icons.straighten,
+                color: AppTheme.primaryBlue,
+              ),
+            ),
+            const SizedBox(width: AppConstants.spacingL),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              measurement.clientName != null &&
+                                      measurement.clientName!.isNotEmpty
+                                  ? measurement.clientName!
+                                  : sourceLabel,
+                              style: AppTheme.bodyLarge
+                                  .copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            if (measurement.clientName != null &&
+                                measurement.clientName!.isNotEmpty)
+                              Text(
+                                sourceLabel,
+                                style: AppTheme.bodySmall
+                                    .copyWith(color: AppTheme.textGray),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Text(dateStr, style: AppTheme.bodySmall),
+                    ],
+                  ),
+                  const SizedBox(height: AppConstants.spacingXS),
+                  if (previews.isNotEmpty)
+                    Text(
+                      previews.join('  ·  '),
+                      style: AppTheme.bodyMedium
+                          .copyWith(color: AppTheme.textGray),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    )
+                  else
+                    Text(
+                      '${measurement.measurements.length} measurements saved',
+                      style: AppTheme.bodyMedium
+                          .copyWith(color: AppTheme.textGray),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _formatDate(DateTime dt) {
+    const months = [
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+    return '${months[dt.month]} ${dt.day}, ${dt.year}';
+  }
+
+  static String _fieldLabel(String key) {
+    const map = {
+      'chest': 'Chest',
+      'bust': 'Bust',
+      'waist': 'Waist',
+      'hips': 'Hips',
+      'shoulder': 'Shoulder',
+      'shoulder_width': 'Shoulder',
+      'neck': 'Neck',
+      'inseam': 'Inseam',
+      'sleeve': 'Sleeve',
+      'sleeve_length': 'Sleeve',
+      'arm_length': 'Arm Length',
+      'leg_length': 'Leg Length',
+      'leg_waist': 'Leg Waist',
+      'seat': 'Seat',
+      'thigh': 'Thigh',
+      'knee': 'Knee',
+      'bottom': 'Bottom',
+      'inside_leg': 'Inside Leg',
+    };
+    return map[key] ??
+        key.split('_').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
   }
 }

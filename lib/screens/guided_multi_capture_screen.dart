@@ -8,13 +8,13 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_constants.dart';
 import '../core/theme/app_theme.dart';
 import '../services/api_service.dart';
-import '../services/scale_service.dart';
 
 class GuidedMultiCaptureScreen extends StatefulWidget {
   const GuidedMultiCaptureScreen({super.key});
 
   @override
-  State<GuidedMultiCaptureScreen> createState() => _GuidedMultiCaptureScreenState();
+  State<GuidedMultiCaptureScreen> createState() =>
+      _GuidedMultiCaptureScreenState();
 }
 
 enum _AngleStep { front, side, back }
@@ -34,7 +34,11 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
   String _messageBar = '';
 
   // Steps
-  final List<_AngleStep> _steps = const [_AngleStep.front, _AngleStep.side, _AngleStep.back];
+  final List<_AngleStep> _steps = const [
+    _AngleStep.front,
+    _AngleStep.side,
+    _AngleStep.back
+  ];
   int _currentIndex = 0;
   final List<String?> _capturedPaths = [null, null, null];
 
@@ -95,8 +99,11 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
       });
 
       final resp = await ApiService.validatePose(imageFile);
-      final bool poseOk = (resp is Map && (resp['pose_ok'] == true || resp['pose_ok'] == 'true'));
-      final String msg = (resp is Map && resp['message'] is String) ? resp['message'] as String : '';
+      final bool poseOk = (resp is Map &&
+          (resp['pose_ok'] == true || resp['pose_ok'] == 'true'));
+      final String msg = (resp is Map && resp['message'] is String)
+          ? resp['message'] as String
+          : '';
 
       if (!poseOk) {
         setState(() {
@@ -137,7 +144,8 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
   }
 
   Future<void> _takePicture() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized) return;
+    if (_cameraController == null || !_cameraController!.value.isInitialized)
+      return;
     try {
       setState(() => _isProcessing = true);
       await _cameraController!.setFlashMode(FlashMode.auto);
@@ -192,8 +200,10 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
               child: FittedBox(
                 fit: BoxFit.cover,
                 child: SizedBox(
-                  width: _cameraController!.value.previewSize?.height ?? MediaQuery.of(context).size.width,
-                  height: _cameraController!.value.previewSize?.width ?? MediaQuery.of(context).size.height,
+                  width: _cameraController!.value.previewSize?.height ??
+                      MediaQuery.of(context).size.width,
+                  height: _cameraController!.value.previewSize?.width ??
+                      MediaQuery.of(context).size.height,
                   child: CameraPreview(_cameraController!),
                 ),
               ),
@@ -206,12 +216,14 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
               ),
             ),
 
-          // Silhouette Overlay (reuse simple painter)
-          Center(
-            child: CustomPaint(
-              size: Size(MediaQuery.of(context).size.width * 0.6,
-                  MediaQuery.of(context).size.height * 0.7),
-              painter: _SilhouettePainter(),
+          // Silhouette Overlay — PNG, exact aspect ratio, no stretch
+          IgnorePointer(
+            child: Center(
+              child: Image.asset(
+                'assets/human_exact.png',
+                fit: BoxFit.contain,
+                height: MediaQuery.of(context).size.height * 0.85,
+              ),
             ),
           ),
 
@@ -234,7 +246,8 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
                       const Spacer(),
                       if (_cameras != null && _cameras!.length > 1)
                         IconButton(
-                          icon: const Icon(Icons.flip_camera_ios, color: AppTheme.white),
+                          icon: const Icon(Icons.flip_camera_ios,
+                              color: AppTheme.white),
                           onPressed: () async {
                             final current = _cameraController?.description;
                             final next = _cameras!.firstWhere(
@@ -258,16 +271,19 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
                 // Message bar (top center)
                 if (_messageBar.isNotEmpty)
                   Container(
-                    margin: const EdgeInsets.symmetric(horizontal: AppConstants.spacingL),
+                    margin: const EdgeInsets.symmetric(
+                        horizontal: AppConstants.spacingL),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppConstants.spacingL, vertical: AppConstants.spacingS),
+                        horizontal: AppConstants.spacingL,
+                        vertical: AppConstants.spacingS),
                     decoration: BoxDecoration(
                       color: AppTheme.warmYellow.withOpacity(0.9),
                       borderRadius: BorderRadius.circular(AppConstants.radiusM),
                     ),
                     child: Text(
                       _messageBar,
-                      style: AppTheme.bodyMedium.copyWith(color: AppTheme.black),
+                      style:
+                          AppTheme.bodyMedium.copyWith(color: AppTheme.black),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -358,9 +374,12 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.straighten, color: AppTheme.success, size: AppConstants.iconM),
+                      const Icon(Icons.straighten,
+                          color: AppTheme.success, size: AppConstants.iconM),
                       const SizedBox(width: AppConstants.spacingS),
-                      Text('Distance: Good', style: AppTheme.bodyMedium.copyWith(color: AppTheme.success)),
+                      Text('Distance: Good',
+                          style: AppTheme.bodyMedium
+                              .copyWith(color: AppTheme.success)),
                     ],
                   ),
                 ],
@@ -379,45 +398,18 @@ class _GuidedMultiCaptureScreenState extends State<GuidedMultiCaptureScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppTheme.primaryBlue : AppTheme.white.withOpacity(0.12),
+          color: selected
+              ? AppTheme.primaryBlue
+              : AppTheme.white.withOpacity(0.12),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? AppTheme.primaryBlue : Colors.transparent),
+          border: Border.all(
+              color: selected ? AppTheme.primaryBlue : Colors.transparent),
         ),
-        child: Text('${seconds}s', style: AppTheme.bodyMedium.copyWith(color: AppTheme.white)),
+        child: Text('${seconds}s',
+            style: AppTheme.bodyMedium.copyWith(color: AppTheme.white)),
       ),
     );
   }
 }
 
-class _SilhouettePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppTheme.white.withOpacity(0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
 
-    // Head
-    canvas.drawCircle(Offset(size.width / 2, size.height * 0.15), size.width * 0.1, paint);
-
-    // Body line
-    final path = Path();
-    path.moveTo(size.width / 2, size.height * 0.25);
-    path.lineTo(size.width / 2, size.height * 0.6);
-
-    // Arms
-    path.moveTo(size.width * 0.3, size.height * 0.3);
-    path.lineTo(size.width * 0.7, size.height * 0.3);
-
-    // Legs
-    path.moveTo(size.width / 2, size.height * 0.6);
-    path.lineTo(size.width * 0.4, size.height * 0.95);
-    path.moveTo(size.width / 2, size.height * 0.6);
-    path.lineTo(size.width * 0.6, size.height * 0.95);
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(CustomPainter oldDelegate) => false;
-}

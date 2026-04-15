@@ -19,13 +19,23 @@ dependencies:
   # Backend & Local Storage
   http: ^1.1.2
   shared_preferences: ^2.2.2
+
+  # Firebase
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  cloud_firestore: ^5.4.4
+  firebase_storage: ^12.3.2
+  provider: ^6.1.2
   
-  # (Later we will enable Firebase — leave commented for now)
-  # firebase_core: ^2.24.2
-  # firebase_auth: ^4.16.0
-  # cloud_firestore: ^4.14.0
-  # firebase_storage: ^11.6.0
-  
+  # Pose Detection (Google ML Kit)
+  google_mlkit_pose_detection: ^0.11.0
+
+  # PDF Generation
+  pdf: ^3.10.8
+
+  # SVG rendering
+  flutter_svg: ^2.0.10+1
+
   # UI & Other utilities
   cupertino_icons: ^1.0.2
 
@@ -36,3 +46,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/human_guide.svg
+    - assets/human_exact.png

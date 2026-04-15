@@ -44,6 +44,7 @@ class MeasurementModel {
   final String? pdfUrl;
   final DateTime createdAt;
   final MeasurementSource source; // 'ai', 'manual', 'ocr'
+  final String? clientName;
 
   MeasurementModel({
     required this.id,
@@ -56,7 +57,36 @@ class MeasurementModel {
     this.pdfUrl,
     required this.createdAt,
     required this.source,
+    this.clientName,
   });
+
+  MeasurementModel copyWith({
+    String? id,
+    String? userId,
+    String? gender,
+    String? referenceObject,
+    Map<String, MeasurementValue>? measurements,
+    Map<String, MeasurementValue>? manualMeasurements,
+    String? imageUrl,
+    String? pdfUrl,
+    DateTime? createdAt,
+    MeasurementSource? source,
+    String? clientName,
+  }) {
+    return MeasurementModel(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      gender: gender ?? this.gender,
+      referenceObject: referenceObject ?? this.referenceObject,
+      measurements: measurements ?? this.measurements,
+      manualMeasurements: manualMeasurements ?? this.manualMeasurements,
+      imageUrl: imageUrl ?? this.imageUrl,
+      pdfUrl: pdfUrl ?? this.pdfUrl,
+      createdAt: createdAt ?? this.createdAt,
+      source: source ?? this.source,
+      clientName: clientName ?? this.clientName,
+    );
+  }
 
   factory MeasurementModel.fromJson(Map<String, dynamic> json) {
     return MeasurementModel(
@@ -78,6 +108,7 @@ class MeasurementModel {
       source: MeasurementSource.values.firstWhere(
         (e) => e.toString() == 'MeasurementSource.${json['source']}',
       ),
+      clientName: json['clientName'] as String?,
     );
   }
 
@@ -95,6 +126,7 @@ class MeasurementModel {
       'pdfUrl': pdfUrl,
       'createdAt': createdAt.toIso8601String(),
       'source': source.toString().split('.').last,
+      'clientName': clientName,
     };
   }
 }

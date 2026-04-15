@@ -1,37 +1,105 @@
 // lib/services/api_service.dart
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
+/// Priority order for base URL resolution:
+///   1. DEPLOYED_URL  — permanent cloud URL (set this once when deployed)
+///   2. Runtime override saved in SharedPreferences (from Settings screen)
+///   3. Platform fallback (localhost for desktop, LAN for mobile — dev only)
 class ApiService {
-  static const _ANDROID = 'http://192.168.0.101:8000';
-  static const _IOS = 'http://127.0.0.1:8000';
+  // ── 1. Set your deployed backend URL here once and forget about IPs ──────
+  //    Leave as empty string while still in local dev.
+  static const _deployedUrl = '';          // e.g. 'https://tailfit.onrender.com'
+
+  // ── 2. Local dev fallbacks (only used when _deployedUrl is empty) ─────────
+  // Both desktop and physical device use 127.0.0.1 because:
+  //   - Desktop: backend runs locally
+  //   - Physical Android: `adb reverse tcp:8000 tcp:8000` tunnels 127.0.0.1:8000
+  //     on the device to the PC's port 8000 over USB — no IP needed.
+  static const _localDesktop = 'http://127.0.0.1:8000';
+  static const _localMobile  = 'http://127.0.0.1:8000';
+
+  // ── Request timeouts ──────────────────────────────────────────────────────
+  static const _uploadTimeout  = Duration(seconds: 120);
 
   static String? _overrideBaseUrl;
 
   ApiService._private();
   static final ApiService instance = ApiService._private();
 
+  /// Call once in main() before runApp().
   static Future<void> init() async {
+    // Deployed URL always wins — no prefs needed.
+    if (_deployedUrl.isNotEmpty) return;
+
     final prefs = await SharedPreferences.getInstance();
-    _overrideBaseUrl = prefs.getString('api_base_url');
+    String? saved = prefs.getString('api_base_url');
+    if (saved != null && saved.isNotEmpty) {
+      // Strip accidental /api/v1 suffix
+      saved = saved.replaceAll(RegExp(r'/api/v1/?$'), '');
+      await prefs.setString('api_base_url', saved);
+    }
+    _overrideBaseUrl = saved;
   }
 
   static String get baseUrl {
+    if (_deployedUrl.isNotEmpty) return _deployedUrl;
     if (_overrideBaseUrl != null && _overrideBaseUrl!.isNotEmpty) {
       return _overrideBaseUrl!;
     }
-    if (Platform.isAndroid) return _ANDROID;
-    if (Platform.isIOS) return _IOS;
-    return _ANDROID;
+    if (Platform.isAndroid || Platform.isIOS) return _localMobile;
+    return _localDesktop;
   }
 
+  /// Persist a custom URL (e.g. ngrok tunnel) at runtime via Settings screen.
   static Future<void> setBaseUrl(String url) async {
+    final cleaned = url.replaceAll(RegExp(r'/api/v1/?$'), '').trim();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('api_base_url', url);
-    _overrideBaseUrl = url;
+    await prefs.setString('api_base_url', cleaned);
+    _overrideBaseUrl = cleaned;
+  }
+
+  static Future<void> clearBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('api_base_url');
+    _overrideBaseUrl = null;
+  }
+
+  // ── Internal helpers ──────────────────────────────────────────────────────
+
+  static void debugLog(String msg) {
+    // ignore: avoid_print
+    print('[ApiService] $msg');
+  }
+
+  static Map<String, dynamic> _errorBody(String message, [Object? err]) {
+    debugLog('ERROR: $message ${err ?? ""}');
+    return {
+      'status': 'error',
+      'message': message,
+      'detail': err?.toString() ?? '',
+    };
+  }
+
+  static Future<http.StreamedResponse> _sendWithTimeout(
+      http.BaseRequest req, Duration timeout) async {
+    debugLog('→ ${req.method} ${req.url}');
+    try {
+      final res = await req.send().timeout(timeout);
+      debugLog('← ${res.statusCode} ${req.url}');
+      return res;
+    } on TimeoutException {
+      debugLog('TIMEOUT after ${timeout.inSeconds}s → ${req.url}');
+      throw ApiException('Request timed out after ${timeout.inSeconds}s');
+    } on SocketException catch (e) {
+      debugLog('SOCKET ERROR → ${req.url}: ${e.message}');
+      throw ApiException(
+          'Cannot reach backend at $baseUrl — run: adb reverse tcp:8000 tcp:8000 (${e.message})');
+    }
   }
 
   // --------------------------------------------------------------
@@ -39,24 +107,20 @@ class ApiService {
   // --------------------------------------------------------------
   static Future<dynamic> _multipartUpload(
       String endpoint, File image, Map<String, String> fields,
-      {String fileFieldName = "image"}) async {
-    final uri = Uri.parse("$baseUrl$endpoint");
-
-    final req = http.MultipartRequest("POST", uri);
-
-    req.files.add(
-      await http.MultipartFile.fromPath(fileFieldName, image.path),
-    );
-
+      {String fileFieldName = 'image'}) async {
+    final uri = Uri.parse('$baseUrl$endpoint');
+    final req = http.MultipartRequest('POST', uri);
+    req.files.add(await http.MultipartFile.fromPath(fileFieldName, image.path));
     req.fields.addAll(fields);
 
-    final res = await req.send();
-    final body = await res.stream.bytesToString();
-
     try {
-      return jsonDecode(body);
+      final res = await _sendWithTimeout(req, _uploadTimeout);
+      final body = await res.stream.bytesToString();
+      return _parseBody(body, res.statusCode);
+    } on ApiException {
+      rethrow;
     } catch (e) {
-      return {"status": "error", "raw": body};
+      return _errorBody('Upload failed', e);
     }
   }
 
@@ -65,23 +129,35 @@ class ApiService {
   // --------------------------------------------------------------
   static Future<dynamic> _multipartUploadMultiple(String endpoint,
       Map<String, File> files, Map<String, String> fields) async {
-    final uri = Uri.parse("$baseUrl$endpoint");
-    final req = http.MultipartRequest("POST", uri);
-
+    final uri = Uri.parse('$baseUrl$endpoint');
+    final req = http.MultipartRequest('POST', uri);
     for (final entry in files.entries) {
       req.files
           .add(await http.MultipartFile.fromPath(entry.key, entry.value.path));
     }
-
     req.fields.addAll(fields);
 
-    final res = await req.send();
-    final body = await res.stream.bytesToString();
-
     try {
-      return jsonDecode(body);
+      final res = await _sendWithTimeout(req, _uploadTimeout);
+      final body = await res.stream.bytesToString();
+      return _parseBody(body, res.statusCode);
+    } on ApiException {
+      rethrow;
     } catch (e) {
-      return {"status": "error", "raw": body};
+      return _errorBody('Upload failed', e);
+    }
+  }
+
+  static dynamic _parseBody(String body, int statusCode) {
+    try {
+      final decoded = jsonDecode(body);
+      if (statusCode >= 400) {
+        return _errorBody(
+            'Server returned $statusCode', decoded['detail'] ?? body);
+      }
+      return decoded;
+    } catch (_) {
+      return _errorBody('Invalid response from server', body);
     }
   }
 
@@ -111,7 +187,7 @@ class ApiService {
   // POSE VALIDATION
   // --------------------------------------------------------------
   static Future validatePose(File img) async {
-    return _multipartUpload("/validate/pose", img, {});
+    return _multipartUpload("/api/v1/validate/front", img, {});
   }
 
   // --------------------------------------------------------------
@@ -166,4 +242,12 @@ class ApiService {
   }) async {
     return ApiService.uploadBodyImage(imageFile, scaleMmPerPixel);
   }
+}
+
+/// Thrown for network-level failures (timeout, refused, no route).
+class ApiException implements Exception {
+  final String message;
+  const ApiException(this.message);
+  @override
+  String toString() => 'ApiException: $message';
 }

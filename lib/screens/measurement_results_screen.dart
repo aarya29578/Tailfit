@@ -100,44 +100,14 @@ class MeasurementResultsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppConstants.spacingXL),
 
-                    // Captured photos placeholder
-                    Text('Captured Photos', style: AppTheme.h2),
-                    const SizedBox(height: AppConstants.spacingL),
-                    SizedBox(
-                      height: 100,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: 3,
-                        itemBuilder: (context, index) {
-                          return Container(
-                            width: 80,
-                            margin: const EdgeInsets.only(
-                                right: AppConstants.spacingM),
-                            decoration: BoxDecoration(
-                              color:
-                                  AppTheme.secondaryCoolMint.withOpacity(0.3),
-                              borderRadius:
-                                  BorderRadius.circular(AppConstants.radiusM),
-                            ),
-                            child: const Icon(
-                              Icons.person,
-                              size: AppConstants.iconL,
-                              color: AppTheme.primaryBlue,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spacingXL),
-
                     // Show measurements
                     Text('Your Measurements', style: AppTheme.h2),
                     const SizedBox(height: AppConstants.spacingL),
 
                     ...measurements.map((m) {
                       return Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: AppConstants.spacingM),
+                        padding: const EdgeInsets.only(
+                            bottom: AppConstants.spacingM),
                         child: _MeasurementCard(measurement: m),
                       );
                     }).toList(),
@@ -222,14 +192,30 @@ class MeasurementResultsScreen extends StatelessWidget {
         return 'Hips';
       case 'arm_length_cm':
       case 'arm_cm':
-        return 'Arm';
+        return 'Arm Length';
       case 'leg_length_cm':
       case 'leg_cm':
-        return 'Leg';
+      case 'leg_length':
+        return 'Leg Length';
       case 'height_cm':
         return 'Height';
+      case 'chest':        return 'Chest';
+      case 'bust':         return 'Bust';
+      case 'waist':        return 'Waist';
+      case 'hips':         return 'Hips';
+      case 'shoulder':     return 'Shoulder';
+      case 'neck':         return 'Neck';
+      case 'inseam':       return 'Inseam';
+      case 'sleeve':       return 'Sleeve';
+      case 'arm_length':   return 'Arm Length';
+      case 'leg_waist':    return 'Leg Waist';
+      case 'seat':         return 'Seat';
+      case 'thigh':        return 'Thigh';
+      case 'knee':         return 'Knee';
+      case 'bottom':       return 'Bottom';
+      case 'inside_leg':   return 'Inside Leg';
       default:
-        return k.replaceAll('_', ' ').toUpperCase();
+        return k.split('_').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
     }
   }
 
@@ -239,7 +225,8 @@ class MeasurementResultsScreen extends StatelessWidget {
       Measurement(name: 'Chest', value: '98.5', unit: 'cm', confidence: 0.95),
       Measurement(name: 'Waist', value: '82.0', unit: 'cm', confidence: 0.92),
       Measurement(name: 'Hips', value: '95.3', unit: 'cm', confidence: 0.94),
-      Measurement(name: 'Shoulder', value: '45.2', unit: 'cm', confidence: 0.88),
+      Measurement(
+          name: 'Shoulder', value: '45.2', unit: 'cm', confidence: 0.88),
       Measurement(name: 'Sleeve', value: '60.5', unit: 'cm', confidence: 0.90),
       Measurement(name: 'Neck', value: '38.0', unit: 'cm', confidence: 0.93),
     ];
@@ -297,8 +284,7 @@ class _MeasurementCard extends StatelessWidget {
                       child: Text(
                         '${(measurement.confidence * 100).toInt()}%',
                         style: AppTheme.bodySmall.copyWith(
-                          color:
-                              isLow ? AppTheme.warning : AppTheme.success,
+                          color: isLow ? AppTheme.warning : AppTheme.success,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -308,7 +294,6 @@ class _MeasurementCard extends StatelessWidget {
               ],
             ),
           ),
-
           IconButton(
             icon: const Icon(Icons.edit, color: AppTheme.primaryBlue),
             onPressed: () {},
@@ -320,7 +305,7 @@ class _MeasurementCard extends StatelessWidget {
 }
 
 class Measurement {
-  final String name;  
+  final String name;
   final String value;
   final String unit;
   final double confidence;

@@ -1,40 +1,77 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../models/measurement_model.dart';
+import '../providers/measurement_provider.dart';
 import '../widgets/custom_card.dart';
 
-class HistoryScreen extends StatelessWidget {
+class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final historyItems = _getMockHistory();
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
 
+class _HistoryScreenState extends State<HistoryScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        context.read<MeasurementProvider>().loadMeasurements(uid);
+      }
+    });
+  }
+
+  Future<void> _refresh() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      await context.read<MeasurementProvider>().loadMeasurements(uid);
+    }
+  }
+
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('History'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: SafeArea(
-        child: historyItems.isEmpty
-            ? _buildEmptyState()
-            : ListView.builder(
+        child: Consumer<MeasurementProvider>(
+          builder: (context, mp, _) {
+            if (mp.isHistoryLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (mp.measurements.isEmpty) {
+              return RefreshIndicator(
+                onRefresh: _refresh,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.7,
+                    child: _buildEmptyState(),
+                  ),
+                ),
+              );
+            }
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView.builder(
                 padding: const EdgeInsets.all(AppConstants.spacingL),
-                itemCount: historyItems.length,
+                itemCount: mp.measurements.length,
                 itemBuilder: (context, index) {
                   return Padding(
-                    padding: const EdgeInsets.only(
-                      bottom: AppConstants.spacingL,
-                    ),
-                    child: _HistoryCard(item: historyItems[index]),
+                    padding:
+                        const EdgeInsets.only(bottom: AppConstants.spacingL),
+                    child: _HistoryCard(measurement: mp.measurements[index]),
                   );
                 },
               ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -58,10 +95,7 @@ class HistoryScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppConstants.spacingXL),
-          Text(
-            'No History Yet',
-            style: AppTheme.h2,
-          ),
+          Text('No History Yet', style: AppTheme.h2),
           const SizedBox(height: AppConstants.spacingS),
           Text(
             'Your measurement history will appear here',
@@ -72,41 +106,79 @@ class HistoryScreen extends StatelessWidget {
       ),
     );
   }
-
-  List<HistoryItem> _getMockHistory() {
-    return [
-      HistoryItem(
-        date: '2024-01-15',
-        type: 'AI Measurement',
-        measurementCount: 8,
-        thumbnail: Icons.straighten,
-      ),
-      HistoryItem(
-        date: '2024-01-10',
-        type: 'Manual Entry',
-        measurementCount: 6,
-        thumbnail: Icons.edit,
-      ),
-      HistoryItem(
-        date: '2024-01-05',
-        type: 'OCR Scan',
-        measurementCount: 7,
-        thumbnail: Icons.camera_alt,
-      ),
-    ];
-  }
 }
 
 class _HistoryCard extends StatelessWidget {
-  final HistoryItem item;
+  final MeasurementModel measurement;
 
-  const _HistoryCard({required this.item});
+  const _HistoryCard({required this.measurement});
 
   @override
   Widget build(BuildContext context) {
+    final source = measurement.source;
+    final IconData icon;
+    final String sourceLabel;
+    switch (source) {
+      case MeasurementSource.ai:
+        icon = Icons.crop_free;
+        sourceLabel = 'AI Measurement';
+        break;
+      case MeasurementSource.ocr:
+        icon = Icons.camera_alt;
+        sourceLabel = 'OCR Scan';
+        break;
+      default:
+        icon = Icons.edit;
+        sourceLabel = 'Manual Entry';
+    }
+
+    final dateStr = _formatDate(measurement.createdAt);
+    final count = measurement.measurements.length;
+
+    // Build short preview of key values
+    const previewOrder = [
+      'chest',
+      'bust',
+      'waist',
+      'hips',
+      'shoulder',
+      'shoulder_width',
+      'neck',
+      'inseam',
+      'sleeve',
+      'sleeve_length',
+      'leg_length',
+      'leg_waist',
+      'seat',
+      'thigh',
+      'knee',
+      'bottom',
+      'inside_leg',
+    ];
+    final previewParts = previewOrder
+        .where((k) => measurement.measurements.containsKey(k))
+        .take(2)
+        .map((k) {
+      final mv = measurement.measurements[k]!;
+      final label = _fieldLabel(k);
+      return '$label: ${mv.value.toStringAsFixed(1)} ${mv.unit}';
+    }).toList();
+
     return CustomCard(
       onTap: () {
-        Navigator.pushNamed(context, '/results');
+        // Reconstruct data in format MeasurementResultsScreen expects
+        final apiResult = {
+          'measurements': {
+            for (final e in measurement.measurements.entries)
+              e.key: e.value.value,
+          },
+          'confidences': {
+            for (final e in measurement.measurements.entries)
+              e.key: e.value.confidence ?? 0.85,
+          },
+        };
+        Navigator.pushNamed(context, '/results',
+            arguments: {'apiResult': apiResult});
       },
       child: Row(
         children: [
@@ -117,57 +189,89 @@ class _HistoryCard extends StatelessWidget {
               color: AppTheme.secondaryCoolMint.withOpacity(0.3),
               borderRadius: BorderRadius.circular(AppConstants.radiusM),
             ),
-            child: Icon(
-              item.thumbnail,
-              size: AppConstants.iconL,
-              color: AppTheme.primaryBlue,
-            ),
+            child: Icon(icon,
+                size: AppConstants.iconL, color: AppTheme.primaryBlue),
           ),
           const SizedBox(width: AppConstants.spacingL),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.type,
-                  style: AppTheme.h3,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(sourceLabel, style: AppTheme.h3),
+                    Text(dateStr,
+                        style: AppTheme.bodySmall
+                            .copyWith(color: AppTheme.textGray)),
+                  ],
                 ),
                 const SizedBox(height: AppConstants.spacingXS),
-                Text(
-                  item.date,
-                  style: AppTheme.bodyMedium,
-                ),
-                const SizedBox(height: AppConstants.spacingXS),
-                Text(
-                  '${item.measurementCount} measurements',
-                  style: AppTheme.bodySmall.copyWith(
-                    color: AppTheme.primaryBlue,
+                if (previewParts.isNotEmpty)
+                  Text(
+                    previewParts.join('  ·  '),
+                    style:
+                        AppTheme.bodyMedium.copyWith(color: AppTheme.textGray),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
+                const SizedBox(height: AppConstants.spacingXS),
+                Text(
+                  '$count measurements',
+                  style:
+                      AppTheme.bodySmall.copyWith(color: AppTheme.primaryBlue),
                 ),
               ],
             ),
           ),
-          const Icon(
-            Icons.arrow_forward_ios,
-            size: 16,
-            color: AppTheme.textGray,
-          ),
+          const Icon(Icons.arrow_forward_ios,
+              size: 16, color: AppTheme.textGray),
         ],
       ),
     );
   }
-}
 
-class HistoryItem {
-  final String date;
-  final String type;
-  final int measurementCount;
-  final IconData thumbnail;
+  static String _formatDate(DateTime dt) {
+    const months = [
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[dt.month]} ${dt.day}, ${dt.year}';
+  }
 
-  HistoryItem({
-    required this.date,
-    required this.type,
-    required this.measurementCount,
-    required this.thumbnail,
-  });
+  static String _fieldLabel(String key) {
+    const map = {
+      'chest': 'Chest',
+      'bust': 'Bust',
+      'waist': 'Waist',
+      'hips': 'Hips',
+      'shoulder': 'Shoulder',
+      'shoulder_width': 'Shoulder',
+      'neck': 'Neck',
+      'inseam': 'Inseam',
+      'sleeve': 'Sleeve',
+      'sleeve_length': 'Sleeve',
+      'arm_length': 'Arm Length',
+      'leg_length': 'Leg Length',
+      'leg_waist': 'Leg Waist',
+      'seat': 'Seat',
+      'thigh': 'Thigh',
+      'knee': 'Knee',
+      'bottom': 'Bottom',
+      'inside_leg': 'Inside Leg',
+    };
+    return map[key] ??
+        key.split('_').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
+  }
 }

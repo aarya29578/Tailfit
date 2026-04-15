@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
 import '../widgets/custom_card.dart';
 import '../services/api_service.dart';
+import '../providers/auth_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -39,7 +41,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           content: TextField(
             controller: controller,
             decoration: const InputDecoration(
-              hintText: 'http://192.168.x.x:8000/api/v1',
+              hintText: 'http://192.168.x.x:8000',
             ),
           ),
           actions: [
@@ -83,31 +85,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Profile Section
-              Center(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryBlue.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.person,
-                        size: 50,
-                        color: AppTheme.primaryBlue,
-                      ),
+              Consumer<AuthProvider>(
+                builder: (context, auth, _) {
+                  final user = auth.user;
+                  final displayName = (user?.name?.isNotEmpty == true)
+                      ? user!.name!
+                      : 'No name set';
+                  final displayEmail = user?.email ?? '';
+                  return Center(
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 100,
+                          height: 100,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryBlue.withOpacity(0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.person,
+                            size: 50,
+                            color: AppTheme.primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(height: AppConstants.spacingL),
+                        Text(displayName, style: AppTheme.h2),
+                        const SizedBox(height: AppConstants.spacingXS),
+                        Text(
+                          displayEmail,
+                          style: AppTheme.bodyMedium,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppConstants.spacingL),
-                    Text('John Doe', style: AppTheme.h2),
-                    const SizedBox(height: AppConstants.spacingXS),
-                    Text(
-                      'john.doe@example.com',
-                      style: AppTheme.bodyMedium,
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
               const SizedBox(height: AppConstants.spacingXXL),
 
@@ -198,7 +209,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.edit,
                       title: 'Edit Profile',
                       subtitle: 'Update your information',
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.pushNamed(context, '/profile');
+                      },
                     ),
                     const Divider(height: 1),
                     _SettingsOption(
@@ -227,12 +240,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 width: double.infinity,
                 height: 56,
                 child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      '/login',
-                      (route) => false,
-                    );
+                  onPressed: () async {
+                    await context.read<AuthProvider>().signOut();
+                    if (context.mounted) {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        '/login',
+                        (route) => false,
+                      );
+                    }
                   },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.error,

@@ -42,7 +42,7 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
 
         final String frontPath = args["front"];
         final String sidePath = args["side"];
-        final double height = args["height"];
+        final double height = (args["height"] as num?)?.toDouble() ?? 0.0;
         final String heightUnit = args["height_unit"] ?? "cm";
 
         final File front = File(frontPath);
@@ -67,6 +67,12 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
             Map<String, dynamic>.from(response["fused_measurements"] ?? {});
         final confidences =
             Map<String, dynamic>.from(response["fused_confidences"] ?? {});
+
+        // Always show the user's entered height – backend echoes it but can
+        // return 0 if scale estimation fails or an exception is swallowed.
+        if (height > 0) {
+          measurements["height_cm"] = height;
+        }
 
         if (!mounted) return;
 
@@ -126,7 +132,8 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
       // -------------------------------------------------------------
       String? imagePath;
 
-      if (args is String) imagePath = args;
+      if (args is String)
+        imagePath = args;
       else if (args is Map && args["imagePath"] is String) {
         imagePath = args["imagePath"];
       }

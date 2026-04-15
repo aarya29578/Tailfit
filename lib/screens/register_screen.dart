@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_input.dart';
 
@@ -178,9 +180,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: AppConstants.spacingXL),
                 PrimaryButton(
                   text: 'Create Account',
-                  onPressed: () {
-                    if (_formKey.currentState!.validate() && _acceptTerms) {
-                      Navigator.pushNamed(context, '/otp');
+                  isLoading: context.watch<AuthProvider>().isLoading,
+                  onPressed: () async {
+                    if (!_formKey.currentState!.validate()) return;
+                    if (!_acceptTerms) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'Please accept the Terms of Service to continue'),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                      return;
+                    }
+                    final auth = context.read<AuthProvider>();
+                    final ok = await auth.register(
+                      _emailController.text.trim(),
+                      _passwordController.text,
+                      _nameController.text.trim(),
+                      phone: _phoneController.text.trim(),
+                    );
+                    if (!mounted) return;
+                    if (ok) {
+                      Navigator.pushReplacementNamed(context, '/home');
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(auth.error ?? 'Registration failed'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
                     }
                   },
                 ),

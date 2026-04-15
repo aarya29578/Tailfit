@@ -8,27 +8,45 @@ import '../services/pdf_service.dart';
 
 class MeasurementProvider with ChangeNotifier {
   final FirebaseService _firebaseService = FirebaseService();
-  final ApiService _apiService = ApiService();
+  final ApiService _apiService = ApiService.instance;
   final PdfService _pdfService = PdfService();
 
   List<MeasurementModel> _measurements = [];
   MeasurementModel? _currentMeasurement;
+  List<MeasurementModel> _recentMeasurements = [];
   bool _isLoading = false;
+  bool _isHistoryLoading = false;
   String? _error;
   double _processingProgress = 0.0;
 
   List<MeasurementModel> get measurements => _measurements;
   MeasurementModel? get currentMeasurement => _currentMeasurement;
+  List<MeasurementModel> get recentMeasurements => _recentMeasurements;
   bool get isLoading => _isLoading;
+  bool get isHistoryLoading => _isHistoryLoading;
   String? get error => _error;
   double get processingProgress => _processingProgress;
 
   Future<void> loadMeasurements(String userId) async {
-    _isLoading = true;
+    _isHistoryLoading = true;
     notifyListeners();
-
     try {
       _measurements = await _firebaseService.getUserMeasurements(userId);
+      _isHistoryLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _error = e.toString();
+      _isHistoryLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadRecentMeasurements(String userId) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      _recentMeasurements =
+          await _firebaseService.getRecentMeasurements(userId);
       _isLoading = false;
       notifyListeners();
     } catch (e) {
@@ -64,7 +82,6 @@ class MeasurementProvider with ChangeNotifier {
       Map<String, dynamic> result = await _apiService.processBodyMeasurement(
         imageFile: imageFile,
         scaleMmPerPixel: ScaleService.instance.mmPerPixel ?? 0.0,
-        userId: userId,
       );
 
       // Step 3: Parse results
@@ -91,6 +108,8 @@ class MeasurementProvider with ChangeNotifier {
       String measurementId =
           await _firebaseService.saveMeasurement(_currentMeasurement!);
       _currentMeasurement = _currentMeasurement!.copyWith(id: measurementId);
+      // Refresh recent list so Home screen updates immediately
+      await loadRecentMeasurements(userId);
 
       _processingProgress = 1.0;
       _isLoading = false;
@@ -109,6 +128,8 @@ class MeasurementProvider with ChangeNotifier {
     required String userId,
     required String gender,
     required Map<String, MeasurementValue> measurements,
+    MeasurementSource source = MeasurementSource.manual,
+    String? clientName,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -118,15 +139,19 @@ class MeasurementProvider with ChangeNotifier {
         id: '',
         userId: userId,
         gender: gender,
-        referenceObject: 'manual_entry',
+        referenceObject:
+            source == MeasurementSource.ocr ? 'ocr_scan' : 'manual_entry',
         measurements: measurements,
         createdAt: DateTime.now(),
-        source: MeasurementSource.manual,
+        source: source,
+        clientName: clientName,
       );
 
       String measurementId =
           await _firebaseService.saveMeasurement(_currentMeasurement!);
       _currentMeasurement = _currentMeasurement!.copyWith(id: measurementId);
+      // Refresh recent list so Home screen updates immediately
+      await loadRecentMeasurements(userId);
 
       _isLoading = false;
       notifyListeners();

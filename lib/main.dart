@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 // Theme
 import 'core/theme/app_theme.dart';
@@ -25,12 +26,21 @@ import 'screens/ocr_review_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/pdf_preview_screen.dart';
+import 'screens/profile_screen.dart';
 
 // Services
 import 'services/api_service.dart';
 
+// Providers
+import 'package:provider/provider.dart';
+import 'providers/auth_provider.dart';
+import 'providers/measurement_provider.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase
+  await Firebase.initializeApp();
 
   // Load backend URL if saved
   await ApiService.init();
@@ -43,7 +53,15 @@ void main() async {
     ),
   );
 
-  runApp(const TailrFitApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => MeasurementProvider()),
+      ],
+      child: const TailrFitApp(),
+    ),
+  );
 }
 
 class TailrFitApp extends StatelessWidget {
@@ -94,6 +112,7 @@ class TailrFitApp extends StatelessWidget {
         '/ocr-review': (context) => const OcrReviewScreen(),
         '/history': (context) => const HistoryScreen(),
         '/settings': (context) => const SettingsScreen(),
+        '/profile': (context) => const ProfileScreen(),
         '/pdf-preview': (context) => const PdfPreviewScreen(),
       },
     );
