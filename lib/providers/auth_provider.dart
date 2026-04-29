@@ -20,19 +20,23 @@ class AuthProvider with ChangeNotifier {
 
   /// Listens to Firebase auth state changes (no Firestore calls here).
   void _init() {
-    _firebaseService.authStateChanges.listen(
-      (user) {
-        // Only update if we're not mid-login/register (those set _user directly)
-        if (!_isLoading) {
-          _user = user;
+    try {
+      _firebaseService.authStateChanges.listen(
+        (user) {
+          if (!_isLoading) {
+            _user = user;
+            notifyListeners();
+          }
+        },
+        onError: (e) {
+          debugPrint('authStateChanges error: $e');
           notifyListeners();
-        }
-      },
-      onError: (e) {
-        debugPrint('authStateChanges error: $e');
-        notifyListeners();
-      },
-    );
+        },
+      );
+    } catch (e) {
+      // Firebase not configured — app runs in offline/skip-auth mode.
+      debugPrint('Firebase unavailable: $e');
+    }
   }
 
   // ── Sign In ──────────────────────────────────────────────────────────────

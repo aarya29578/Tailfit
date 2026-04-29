@@ -49,4 +49,5 @@ flutter:
 
   assets:
     - assets/human_guide.svg
+    - assets/human_guide_side.svg
     - assets/human_exact.png

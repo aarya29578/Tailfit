@@ -32,7 +32,10 @@ class _SplashScreenState extends State<SplashScreen>
 
     Timer(const Duration(seconds: 3), () {
       if (!mounted) return;
-      final isLoggedIn = FirebaseAuth.instance.currentUser != null;
+      bool isLoggedIn = false;
+      try {
+        isLoggedIn = FirebaseAuth.instance.currentUser != null;
+      } catch (_) {}
       Navigator.pushReplacementNamed(
         context,
         isLoggedIn ? '/home' : '/onboarding',

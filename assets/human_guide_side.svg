@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 520" fill="none">
+  <!--
+    Side-profile human silhouette — person standing sideways, facing right.
+    Arms hang naturally at sides (one visible), legs together.
+  -->
+
+  <!-- HEAD (slightly oval, facing right) -->
+  <ellipse cx="68" cy="36" rx="22" ry="26"
+           stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- NECK -->
+  <path d="M 60 61 L 58 82" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 72 62 L 74 82" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- SHOULDER LINE (narrow from side) -->
+  <path d="M 52 84 L 78 84" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- FRONT BODY EDGE: chest protrusion → belly → front hip -->
+  <path d="
+    M 74 82
+    C 86 90, 90 108, 88 128
+    C 86 148, 82 168, 78 188
+    C 76 202, 76 216, 78 228
+    C 80 238, 78 248, 74 256
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- BACK BODY EDGE: upper back → spine curve → lower back → back hip -->
+  <path d="
+    M 58 82
+    C 48 92, 44 112, 46 132
+    C 48 152, 52 168, 54 188
+    C 56 202, 56 216, 54 228
+    C 52 238, 54 248, 58 256
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- CROTCH (bottom of pelvis) -->
+  <path d="M 58 256 C 62 268, 70 268, 74 256"
+        stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- VISIBLE ARM (front arm, hanging naturally) -->
+  <!-- Outer edge -->
+  <path d="
+    M 78 84
+    C 82 100, 86 130, 86 160
+    C 86 182, 84 205, 82 224
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Inner edge -->
+  <path d="
+    M 88 100
+    C 90 124, 92 152, 90 178
+    C 88 198, 86 212, 86 224
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Wrist cap -->
+  <path d="M 82 224 C 82 230, 86 230, 86 224"
+        stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- FRONT LEG -->
+  <!-- Outer edge -->
+  <path d="
+    M 74 256
+    C 76 280, 78 316, 78 352
+    C 78 384, 76 416, 74 448
+    L 72 488
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Inner edge -->
+  <path d="
+    M 68 268
+    C 68 300, 68 334, 68 368
+    C 68 400, 68 432, 68 464
+    L 68 488
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Ankle -->
+  <path d="M 72 488 L 68 488" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Foot -->
+  <path d="M 72 488 C 76 494, 82 498, 82 504 L 64 504 C 62 498, 64 492, 68 488"
+        stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- BACK LEG (slightly behind front leg) -->
+  <!-- Outer edge -->
+  <path d="
+    M 58 256
+    C 56 280, 54 316, 54 352
+    C 54 384, 56 416, 58 448
+    L 60 488
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Inner edge -->
+  <path d="
+    M 64 268
+    C 62 300, 60 334, 60 368
+    C 60 400, 60 432, 60 464
+    L 60 488
+  "
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Ankle -->
+  <path d="M 60 488 L 60 488" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Foot -->
+  <path d="M 60 488 C 56 494, 50 498, 50 504 L 64 504 C 66 498, 64 492, 60 488"
+        stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>

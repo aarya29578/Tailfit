@@ -39,8 +39,10 @@ import 'providers/measurement_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
-  await Firebase.initializeApp();
+  // Initialize Firebase (optional — skipped if google-services.json is absent)
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
 
   // Load backend URL if saved
   await ApiService.init();

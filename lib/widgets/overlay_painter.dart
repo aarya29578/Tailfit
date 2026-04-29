@@ -135,44 +135,84 @@ class OverlayPainter extends CustomPainter {
   }
 
   void _drawGuide(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withOpacity(0.30)
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke;
-
     final cx = size.width / 2;
-    final headR = size.width * 0.08;
-    final headCy = size.height * 0.10 + headR;
+    final s = size.height * 0.86 / 8.0;
+    final topY = size.height * 0.025;
 
-    // Head
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: aligned ? 0.55 : 0.30)
+      ..strokeWidth = 2.8
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final headR = s * 0.55;
+    final headCy = topY + headR;
+    final neckTopY = headCy + headR;
+    final neckBotY = neckTopY + s * 0.38;
+    final shoulderY = neckBotY + s * 0.05;
+    final armpitY = shoulderY + s * 0.38;
+    final elbowY = shoulderY + s * 1.50;
+    final wristY = elbowY + s * 1.28;
+    final waistY = shoulderY + s * 2.20;
+    final hipY = waistY + s * 0.60;
+    final crotchY = hipY + s * 0.46;
+    final kneeY = crotchY + s * 1.78;
+    final ankleY = kneeY + s * 1.82;
+
+    final neckW = s * 0.22;
+    final shoulderW = s * 1.22;
+    final armpitW = s * 1.12;
+    // A-pose: arms ~30° from body
+    final elbowOutW = s * 1.36;
+    final elbowInW = s * 1.06;
+    final wristOutW = s * 1.18;
+    final wristInW = s * 0.88;
+    final waistW = s * 0.78;
+    final hipW = s * 0.98;
+    final crotchHW = s * 0.16;
+    final legCx = s * 0.36;
+    final legOutW = s * 0.50;
+    final legInW = s * 0.12;
+
     canvas.drawCircle(Offset(cx, headCy), headR, paint);
+    canvas.drawLine(Offset(cx - neckW, neckTopY), Offset(cx - neckW, neckBotY), paint);
+    canvas.drawLine(Offset(cx + neckW, neckTopY), Offset(cx + neckW, neckBotY), paint);
+    canvas.drawLine(Offset(cx - shoulderW, shoulderY), Offset(cx + shoulderW, shoulderY), paint);
 
-    // Body silhouette
-    final bw = size.width * 0.25;
-    final top = headCy + headR + 4;
-    final bot = size.height * 0.91;
-    final mid = top + (bot - top) * 0.45;
+    // Left arm
+    canvas.drawPath(Path()..moveTo(cx - shoulderW, shoulderY)..lineTo(cx - elbowOutW, elbowY)..lineTo(cx - wristOutW, wristY), paint);
+    canvas.drawPath(Path()..moveTo(cx - armpitW, armpitY)..lineTo(cx - elbowInW, elbowY)..lineTo(cx - wristInW, wristY), paint);
+    canvas.drawLine(Offset(cx - wristOutW, wristY), Offset(cx - wristInW, wristY), paint);
 
-    final body = Path()
-      ..moveTo(cx - bw * 0.55, top)
-      ..lineTo(cx - bw, top + (bot - top) * 0.12)
-      ..lineTo(cx - bw * 0.45, mid)
-      ..lineTo(cx - bw * 0.45, bot)
-      ..lineTo(cx + bw * 0.45, bot)
-      ..lineTo(cx + bw * 0.45, mid)
-      ..lineTo(cx + bw, top + (bot - top) * 0.12)
-      ..lineTo(cx + bw * 0.55, top)
-      ..close();
-    canvas.drawPath(body, paint);
+    // Right arm
+    canvas.drawPath(Path()..moveTo(cx + shoulderW, shoulderY)..lineTo(cx + elbowOutW, elbowY)..lineTo(cx + wristOutW, wristY), paint);
+    canvas.drawPath(Path()..moveTo(cx + armpitW, armpitY)..lineTo(cx + elbowInW, elbowY)..lineTo(cx + wristInW, wristY), paint);
+    canvas.drawLine(Offset(cx + wristOutW, wristY), Offset(cx + wristInW, wristY), paint);
 
-    // Foot markers
-    for (final fx in [cx - bw * 0.45, cx + bw * 0.45]) {
-      canvas.drawLine(
-        Offset(fx - 14, bot + 6),
-        Offset(fx + 14, bot + 6),
-        paint..strokeWidth = 3,
-      );
-    }
+    // Left torso
+    final lTorso = Path()..moveTo(cx - neckW, neckBotY)..lineTo(cx - shoulderW, shoulderY)..lineTo(cx - armpitW, armpitY);
+    lTorso.cubicTo(cx - waistW * 1.30, armpitY + (waistY - armpitY) * 0.40, cx - waistW * 1.10, armpitY + (waistY - armpitY) * 0.75, cx - waistW, waistY);
+    lTorso.cubicTo(cx - waistW * 0.85, waistY + (hipY - waistY) * 0.50, cx - hipW * 0.90, waistY + (hipY - waistY) * 0.80, cx - hipW, hipY);
+    lTorso.lineTo(cx - legCx - crotchHW, crotchY);
+    canvas.drawPath(lTorso, paint);
+
+    // Right torso
+    final rTorso = Path()..moveTo(cx + neckW, neckBotY)..lineTo(cx + shoulderW, shoulderY)..lineTo(cx + armpitW, armpitY);
+    rTorso.cubicTo(cx + waistW * 1.30, armpitY + (waistY - armpitY) * 0.40, cx + waistW * 1.10, armpitY + (waistY - armpitY) * 0.75, cx + waistW, waistY);
+    rTorso.cubicTo(cx + waistW * 0.85, waistY + (hipY - waistY) * 0.50, cx + hipW * 0.90, waistY + (hipY - waistY) * 0.80, cx + hipW, hipY);
+    rTorso.lineTo(cx + legCx + crotchHW, crotchY);
+    canvas.drawPath(rTorso, paint);
+
+    // Left leg
+    canvas.drawPath(Path()..moveTo(cx - hipW, hipY)..lineTo(cx - legCx - legOutW, kneeY)..lineTo(cx - legCx - legOutW + s * 0.06, ankleY), paint);
+    canvas.drawPath(Path()..moveTo(cx - legCx - crotchHW, crotchY)..lineTo(cx - legCx - legInW, kneeY)..lineTo(cx - legCx - legInW, ankleY), paint);
+    canvas.drawLine(Offset(cx - legCx - legOutW + s * 0.06, ankleY), Offset(cx - legCx - legInW, ankleY), paint);
+
+    // Right leg
+    canvas.drawPath(Path()..moveTo(cx + hipW, hipY)..lineTo(cx + legCx + legOutW, kneeY)..lineTo(cx + legCx + legOutW - s * 0.06, ankleY), paint);
+    canvas.drawPath(Path()..moveTo(cx + legCx + crotchHW, crotchY)..lineTo(cx + legCx + legInW, kneeY)..lineTo(cx + legCx + legInW, ankleY), paint);
+    canvas.drawLine(Offset(cx + legCx + legOutW - s * 0.06, ankleY), Offset(cx + legCx + legInW, ankleY), paint);
   }
 
   @override

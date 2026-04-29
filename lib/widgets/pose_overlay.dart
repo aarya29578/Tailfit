@@ -32,13 +32,13 @@ extension AlignmentStateColor on AlignmentState {
   String get instruction {
     switch (this) {
       case AlignmentState.poor:
-        return 'Stand inside the outline';
+        return 'Stand straight, arms relaxed at sides';
       case AlignmentState.partial:
-        return 'Almost there — adjust slightly';
+        return 'Almost there — let arms hang naturally';
       case AlignmentState.good:
         return 'Perfect! Hold still';
       case AlignmentState.none:
-        return 'Stand inside the outline';
+        return 'Stand straight, arms relaxed at sides';
     }
   }
 }
@@ -67,8 +67,8 @@ Map<PoseLandmarkType, Offset> idealLandmarks(Size size) {
   final ankleY = kneeY + s * 1.82;
 
   final shoulderW = s * 1.22;
-  final elbowOutW = s * 1.54;
-  final wristOutW = s * 1.34;
+  final elbowOutW = s * 1.36; // A-pose: arms ~30° from body, not flared
+  final wristOutW = s * 1.18; // wrists near hips
   final hipW = s * 0.98;
   final legCx = s * 0.36;
   final legOutW = s * 0.50;
@@ -106,66 +106,170 @@ Map<PoseLandmarkType, Offset> idealLandmarks(Size size) {
 // ─── Alignment calculator ────────────────────────────────────────────────────
 
 class AlignmentCalculator {
-  /// Tolerance: how close a landmark must be (as a fraction of screen height)
-  /// to count as "matched".
-  static const double _tolerance = 0.08;
-
   static AlignmentResult calculate({
     required Pose pose,
     required Size canvasSize,
     required Size imageSize,
     required bool isFrontCamera,
+    bool isCapturingFront = true, // false = side-profile capture
   }) {
-    final ideal = idealLandmarks(canvasSize);
-    final checked = <PoseLandmarkType>[
-      PoseLandmarkType.leftShoulder,
-      PoseLandmarkType.rightShoulder,
-      PoseLandmarkType.leftHip,
-      PoseLandmarkType.rightHip,
-      PoseLandmarkType.leftKnee,
-      PoseLandmarkType.rightKnee,
-      PoseLandmarkType.leftAnkle,
-      PoseLandmarkType.rightAnkle,
-    ];
+    final lm = pose.landmarks;
 
-    int matched = 0;
-    int total = 0;
-
-    for (final type in checked) {
-      final landmark = pose.landmarks[type];
-      final target = ideal[type];
-      if (landmark == null || target == null) continue;
-
-      // Scale landmark from image coords to canvas coords
-      double lx = landmark.x / imageSize.width * canvasSize.width;
-      double ly = landmark.y / imageSize.height * canvasSize.height;
-      // Front camera mirrors horizontally
-      if (isFrontCamera) lx = canvasSize.width - lx;
-
-      final dist = (Offset(lx, ly) - target).distance;
-      final threshold = canvasSize.height * _tolerance;
-      total++;
-      if (dist < threshold) matched++;
+    Offset scale(PoseLandmark l) {
+      double x = l.x / imageSize.width * canvasSize.width;
+      final double y = l.y / imageSize.height * canvasSize.height;
+      if (isFrontCamera) x = canvasSize.width - x;
+      return Offset(x, y);
     }
 
-    if (total == 0) return const AlignmentResult(state: AlignmentState.none, score: 0);
-    final score = matched / total;
-    AlignmentState state;
-    if (score >= 0.85) {
-      state = AlignmentState.good;
-    } else if (score >= 0.50) {
-      state = AlignmentState.partial;
+    PoseLandmark? vis(PoseLandmarkType t, {double threshold = 0.4}) {
+      final l = lm[t];
+      return (l != null && l.likelihood >= threshold) ? l : null;
+    }
+
+    if (isCapturingFront) {
+      return _checkFront(pose, canvasSize, scale, vis);
     } else {
-      state = AlignmentState.poor;
+      return _checkSide(pose, canvasSize, scale, vis);
     }
-    return AlignmentResult(state: state, score: score);
+  }
+
+  // ── Front capture: both shoulders visible, nose centred ───────────────────
+  static AlignmentResult _checkFront(
+    Pose pose,
+    Size canvasSize,
+    Offset Function(PoseLandmark) scale,
+    PoseLandmark? Function(PoseLandmarkType, {double threshold}) vis,
+  ) {
+    final nose      = vis(PoseLandmarkType.nose);
+    final lShoulder = vis(PoseLandmarkType.leftShoulder);
+    final rShoulder = vis(PoseLandmarkType.rightShoulder);
+    final lAnkle    = vis(PoseLandmarkType.leftAnkle,  threshold: 0.25);
+    final rAnkle    = vis(PoseLandmarkType.rightAnkle, threshold: 0.25);
+    final lKnee     = vis(PoseLandmarkType.leftKnee,   threshold: 0.30);
+    final rKnee     = vis(PoseLandmarkType.rightKnee,  threshold: 0.30);
+
+    if (nose == null && lShoulder == null && rShoulder == null) {
+      return const AlignmentResult(state: AlignmentState.none, score: 0);
+    }
+
+    final headOk  = nose != null && scale(nose).dy < canvasSize.height * 0.50;
+    final ankle   = lAnkle ?? rAnkle;
+    final knee    = lKnee  ?? rKnee;
+    final feetOk  = ankle != null && scale(ankle).dy > canvasSize.height * 0.60;
+    final kneesOk = knee  != null && scale(knee).dy  > canvasSize.height * 0.55;
+
+    double centreX;
+    if (nose != null) {
+      centreX = scale(nose).dx / canvasSize.width;
+    } else if (lShoulder != null && rShoulder != null) {
+      centreX = (scale(lShoulder).dx + scale(rShoulder).dx) / 2 / canvasSize.width;
+    } else {
+      centreX = 0.5;
+    }
+    final centred = centreX > 0.15 && centreX < 0.85;
+
+    String centreHint = '';
+    if (centreX <= 0.15) centreHint = 'Step right — you\'re off to one side';
+    if (centreX >= 0.85) centreHint = 'Step left — you\'re off to one side';
+
+    if (headOk && feetOk && centred) {
+      return const AlignmentResult(state: AlignmentState.good,    score: 1.0, hint: 'Hold still…');
+    }
+    if (!centred) {
+      return AlignmentResult(state: AlignmentState.poor, score: 0.3,
+          hint: centreHint.isNotEmpty ? centreHint : 'Centre yourself in frame');
+    }
+    if (headOk && kneesOk && !feetOk) {
+      return const AlignmentResult(state: AlignmentState.partial,  score: 0.7, hint: 'Move back a little — feet not in frame');
+    }
+    if (headOk && !kneesOk && !feetOk) {
+      return const AlignmentResult(state: AlignmentState.partial,  score: 0.5, hint: 'Move further back — show full body');
+    }
+    if (!headOk) {
+      return const AlignmentResult(state: AlignmentState.poor,    score: 0.2, hint: 'Move back — head not fully in frame');
+    }
+    return const AlignmentResult(state: AlignmentState.poor, score: 0.2, hint: 'Move back until full body is visible');
+  }
+
+  // ── Side capture: use ears for head, one shoulder for centre ─────────────
+  // From the side, nose protrudes forward so centring on nose gives false
+  // off-centre readings. Use ear + visible shoulder instead.
+  static AlignmentResult _checkSide(
+    Pose pose,
+    Size canvasSize,
+    Offset Function(PoseLandmark) scale,
+    PoseLandmark? Function(PoseLandmarkType, {double threshold}) vis,
+  ) {
+    // Lower thresholds — side profile is harder for ML Kit.
+    final lEar      = vis(PoseLandmarkType.leftEar,     threshold: 0.20);
+    final rEar      = vis(PoseLandmarkType.rightEar,    threshold: 0.20);
+    final nose      = vis(PoseLandmarkType.nose,        threshold: 0.25);
+    final lShoulder = vis(PoseLandmarkType.leftShoulder,  threshold: 0.25);
+    final rShoulder = vis(PoseLandmarkType.rightShoulder, threshold: 0.25);
+    final lAnkle    = vis(PoseLandmarkType.leftAnkle,   threshold: 0.20);
+    final rAnkle    = vis(PoseLandmarkType.rightAnkle,  threshold: 0.20);
+    final lKnee     = vis(PoseLandmarkType.leftKnee,    threshold: 0.20);
+    final rKnee     = vis(PoseLandmarkType.rightKnee,   threshold: 0.20);
+    final lHip      = vis(PoseLandmarkType.leftHip,     threshold: 0.25);
+    final rHip      = vis(PoseLandmarkType.rightHip,    threshold: 0.25);
+
+    // No body detected at all.
+    final ear       = lEar ?? rEar;
+    final shoulder  = lShoulder ?? rShoulder;
+    final hip       = lHip ?? rHip;
+    if (ear == null && nose == null && shoulder == null) {
+      return const AlignmentResult(state: AlignmentState.none, score: 0,
+          hint: 'Turn sideways · step back · full body in frame');
+    }
+
+    // ── Head visible (ear or nose in upper portion) ────────────────────────
+    final headRef  = ear ?? nose;
+    final headOk   = headRef != null && scale(headRef).dy < canvasSize.height * 0.50;
+
+    // ── Feet / knees visible in lower portion ─────────────────────────────
+    final ankle    = lAnkle ?? rAnkle;
+    final knee     = lKnee  ?? rKnee;
+    final feetOk   = ankle != null && scale(ankle).dy > canvasSize.height * 0.60;
+    final kneesOk  = knee  != null && scale(knee).dy  > canvasSize.height * 0.55;
+
+    // ── Centring: use hip or shoulder (body midpoint, not nose) ───────────
+    final centreRef = hip ?? shoulder ?? headRef;
+    final centreX   = centreRef != null
+        ? scale(centreRef).dx / canvasSize.width
+        : 0.5;
+    final centred = centreX > 0.12 && centreX < 0.88;
+
+    String centreHint = '';
+    if (centreX <= 0.12) centreHint = 'Shift right — you\'re too far to one side';
+    if (centreX >= 0.88) centreHint = 'Shift left — you\'re too far to one side';
+
+    // ── Result ────────────────────────────────────────────────────────────
+    if (headOk && feetOk && centred) {
+      return const AlignmentResult(state: AlignmentState.good,   score: 1.0, hint: 'Hold still…');
+    }
+    if (!centred) {
+      return AlignmentResult(state: AlignmentState.poor, score: 0.3,
+          hint: centreHint.isNotEmpty ? centreHint : 'Centre yourself in frame');
+    }
+    if (headOk && kneesOk && !feetOk) {
+      return const AlignmentResult(state: AlignmentState.partial, score: 0.7, hint: 'Move back a little — feet not in frame');
+    }
+    if (headOk && !kneesOk && !feetOk) {
+      return const AlignmentResult(state: AlignmentState.partial, score: 0.5, hint: 'Move further back — full body needed');
+    }
+    if (!headOk) {
+      return const AlignmentResult(state: AlignmentState.poor,   score: 0.2, hint: 'Move back — head not in frame');
+    }
+    return const AlignmentResult(state: AlignmentState.poor, score: 0.2, hint: 'Move back until full body is visible');
   }
 }
 
 class AlignmentResult {
   final AlignmentState state;
   final double score; // 0.0 – 1.0
-  const AlignmentResult({required this.state, required this.score});
+  final String hint;  // specific actionable instruction
+  const AlignmentResult({required this.state, required this.score, this.hint = ''});
 }
 
 // ─── Body guide outline painter ───────────────────────────────────────────────
@@ -177,11 +281,13 @@ class BodyGuidePainter extends CustomPainter {
   final Color color;
   final double opacity;
   final String label;
+  final bool isFront;
 
   const BodyGuidePainter({
     required this.color,
     this.opacity = 1.0,
     required this.label,
+    this.isFront = true,
   });
 
   @override
@@ -193,6 +299,15 @@ class BodyGuidePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
+    if (isFront) {
+      _drawFrontSilhouette(canvas, size, p);
+    } else {
+      _drawSideSilhouette(canvas, size, p);
+    }
+    _drawLabel(canvas, size, color, opacity, label);
+  }
+
+  void _drawFrontSilhouette(Canvas canvas, Size size, Paint p) {
     final cx = size.width / 2;
     final s = size.height * 0.86 / 8.0;
     final topY = size.height * 0.025;
@@ -214,10 +329,11 @@ class BodyGuidePainter extends CustomPainter {
     final neckW = s * 0.22;
     final shoulderW = s * 1.22;
     final armpitW = s * 1.12;
-    final elbowOutW = s * 1.54;
-    final elbowInW = s * 1.17;
-    final wristOutW = s * 1.34;
-    final wristInW = s * 1.00;
+    // A-pose: arms hang ~30° from body — elbows & wrists brought in from T-pose
+    final elbowOutW = s * 1.36;
+    final elbowInW = s * 1.06;
+    final wristOutW = s * 1.18;
+    final wristInW = s * 0.88;
     final waistW = s * 0.78;
     final hipW = s * 0.98;
     final crotchHW = s * 0.16;
@@ -225,17 +341,14 @@ class BodyGuidePainter extends CustomPainter {
     final legOutW = s * 0.50;
     final legInW = s * 0.12;
 
-    // Head
     canvas.drawCircle(Offset(cx, headCy), headR, p);
 
-    // Neck
     canvas.drawLine(Offset(cx - neckW, neckTopY), Offset(cx - neckW, neckBotY), p);
     canvas.drawLine(Offset(cx + neckW, neckTopY), Offset(cx + neckW, neckBotY), p);
 
-    // Shoulder bar
     canvas.drawLine(Offset(cx - shoulderW, shoulderY), Offset(cx + shoulderW, shoulderY), p);
 
-    // Left arm – outer edge
+    // Left arm
     canvas.drawPath(
       Path()
         ..moveTo(cx - shoulderW, shoulderY)
@@ -243,7 +356,6 @@ class BodyGuidePainter extends CustomPainter {
         ..lineTo(cx - wristOutW, wristY),
       p,
     );
-    // Left arm – inner edge
     canvas.drawPath(
       Path()
         ..moveTo(cx - armpitW, armpitY)
@@ -253,7 +365,7 @@ class BodyGuidePainter extends CustomPainter {
     );
     canvas.drawLine(Offset(cx - wristOutW, wristY), Offset(cx - wristInW, wristY), p);
 
-    // Right arm – outer edge
+    // Right arm
     canvas.drawPath(
       Path()
         ..moveTo(cx + shoulderW, shoulderY)
@@ -261,7 +373,6 @@ class BodyGuidePainter extends CustomPainter {
         ..lineTo(cx + wristOutW, wristY),
       p,
     );
-    // Right arm – inner edge
     canvas.drawPath(
       Path()
         ..moveTo(cx + armpitW, armpitY)
@@ -289,7 +400,7 @@ class BodyGuidePainter extends CustomPainter {
     lTorso.lineTo(cx - legCx - crotchHW, crotchY);
     canvas.drawPath(lTorso, p);
 
-    // Right torso (mirror)
+    // Right torso
     final rTorso = Path()
       ..moveTo(cx + neckW, neckBotY)
       ..lineTo(cx + shoulderW, shoulderY)
@@ -328,7 +439,7 @@ class BodyGuidePainter extends CustomPainter {
       p,
     );
 
-    // Right leg (mirror)
+    // Right leg
     canvas.drawPath(
       Path()
         ..moveTo(cx + hipW, hipY)
@@ -348,8 +459,134 @@ class BodyGuidePainter extends CustomPainter {
       Offset(cx + legCx + legInW, ankleY),
       p,
     );
+  }
 
-    // Label (FRONT / SIDE)
+  // Side-profile silhouette (person standing sideways, facing right).
+  void _drawSideSilhouette(Canvas canvas, Size size, Paint p) {
+    final cx = size.width / 2;
+    final s = size.height * 0.86 / 8.0;
+    final topY = size.height * 0.025;
+
+    final headR = s * 0.55;
+    final headCy = topY + headR;
+    final neckTopY = headCy + headR;
+    final neckBotY = neckTopY + s * 0.38;
+    final shoulderY = neckBotY + s * 0.05;
+    final elbowY = shoulderY + s * 1.50;
+    final wristY = elbowY + s * 1.28;
+    final waistY = shoulderY + s * 2.20;
+    final hipY = waistY + s * 0.60;
+    final crotchY = hipY + s * 0.46;
+    final kneeY = crotchY + s * 1.78;
+    final ankleY = kneeY + s * 1.82;
+
+    // Side-view body depth (narrower than front)
+    final nw = s * 0.17;   // neck half-width
+    final bf = s * 0.28;   // front-of-body offset from centre (chest side)
+    final bb = s * 0.24;   // back-of-body offset from centre (spine side)
+
+    // Head
+    canvas.drawCircle(Offset(cx, headCy), headR, p);
+
+    // Neck
+    canvas.drawLine(Offset(cx - nw, neckTopY), Offset(cx - nw, neckBotY), p);
+    canvas.drawLine(Offset(cx + nw, neckTopY), Offset(cx + nw, neckBotY), p);
+
+    // Shoulder line (shorter from side)
+    canvas.drawLine(Offset(cx - bb, shoulderY), Offset(cx + bf * 0.7, shoulderY), p);
+
+    // Front body edge: chest protrusion → belly → front hip
+    canvas.drawPath(
+      Path()
+        ..moveTo(cx + nw, neckBotY)
+        ..cubicTo(
+          cx + bf * 1.5, shoulderY + s * 0.30,
+          cx + bf * 1.4, shoulderY + s * 0.95,
+          cx + bf * 1.1, waistY,
+        )
+        ..cubicTo(
+          cx + bf * 1.1, waistY + (hipY - waistY) * 0.45,
+          cx + bf * 1.25, hipY - s * 0.12,
+          cx + bf * 0.95, hipY,
+        )
+        ..lineTo(cx + bf * 0.55, crotchY),
+      p,
+    );
+
+    // Back body edge: upper back → slight lumbar curve → back hip
+    canvas.drawPath(
+      Path()
+        ..moveTo(cx - nw, neckBotY)
+        ..cubicTo(
+          cx - bb * 1.15, shoulderY + s * 0.40,
+          cx - bb * 1.05, waistY - s * 0.25,
+          cx - bb * 0.80, waistY,
+        )
+        ..cubicTo(
+          cx - bb * 0.80, waistY + (hipY - waistY) * 0.40,
+          cx - bb * 1.15, hipY - s * 0.10,
+          cx - bb * 0.90, hipY,
+        )
+        ..lineTo(cx - bb * 0.40, crotchY),
+      p,
+    );
+
+    // Visible arm (hanging at front side)
+    final aOut = cx + bf + s * 0.22;
+    final aIn  = cx + bf + s * 0.02;
+    canvas.drawPath(
+      Path()
+        ..moveTo(aOut, shoulderY + s * 0.08)
+        ..lineTo(aOut + s * 0.04, elbowY)
+        ..lineTo(aOut + s * 0.02, wristY),
+      p,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(aIn, shoulderY + s * 0.32)
+        ..lineTo(aIn + s * 0.03, elbowY)
+        ..lineTo(aIn + s * 0.01, wristY),
+      p,
+    );
+    canvas.drawLine(Offset(aOut + s * 0.02, wristY), Offset(aIn + s * 0.01, wristY), p);
+
+    // Front leg
+    canvas.drawPath(
+      Path()
+        ..moveTo(cx + bf * 0.55, crotchY)
+        ..lineTo(cx + s * 0.22, kneeY)
+        ..lineTo(cx + s * 0.22, ankleY),
+      p,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(cx - bb * 0.15, crotchY)
+        ..lineTo(cx - s * 0.05, kneeY)
+        ..lineTo(cx - s * 0.05, ankleY),
+      p,
+    );
+    canvas.drawLine(Offset(cx + s * 0.22, ankleY), Offset(cx - s * 0.05, ankleY), p);
+
+    // Back leg (slightly behind)
+    canvas.drawPath(
+      Path()
+        ..moveTo(cx - bb * 0.40, crotchY)
+        ..lineTo(cx - s * 0.14, kneeY)
+        ..lineTo(cx - s * 0.14, ankleY),
+      p,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(cx - bb * 0.90, crotchY)
+        ..lineTo(cx - s * 0.38, kneeY)
+        ..lineTo(cx - s * 0.38, ankleY),
+      p,
+    );
+    canvas.drawLine(Offset(cx - s * 0.14, ankleY), Offset(cx - s * 0.38, ankleY), p);
+  }
+
+  static void _drawLabel(Canvas canvas, Size size, Color color, double opacity, String label) {
+    final cx = size.width / 2;
     final tp = TextPainter(
       text: TextSpan(
         text: label,
@@ -368,7 +605,7 @@ class BodyGuidePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BodyGuidePainter old) =>
-      old.color != color || old.opacity != opacity || old.label != label;
+      old.color != color || old.opacity != opacity || old.label != label || old.isFront != isFront;
 }
 
 // ─── Live pose skeleton painter ──────────────────────────────────────────────

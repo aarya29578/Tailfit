@@ -7,9 +7,10 @@ import '../models/user_model.dart';
 import '../models/measurement_model.dart';
 
 class FirebaseService {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final FirebaseStorage _storage = FirebaseStorage.instance;
+  // Lazy getters — only accessed when Firebase is actually initialized.
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseStorage get _storage => FirebaseStorage.instance;
 
   // ── Auth ──────────────────────────────────────────────────────────────────
 

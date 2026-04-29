@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
@@ -39,12 +40,10 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen>
 
   // ── Pose detection ──────────────────────────────────────────────────────
   PoseDetector? _poseDetector;
-  Pose? _detectedPose;
   AlignmentResult _alignmentResult =
       const AlignmentResult(state: AlignmentState.none, score: 0);
   bool _streamActive = false;
   bool _processingFrame = false;
-  Size _imageSize = Size.zero;
 
   // Pulse animation for "good" alignment
   late AnimationController _pulseController;
@@ -182,13 +181,12 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen>
           canvasSize: sz,
           imageSize: Size(image.width.toDouble(), image.height.toDouble()),
           isFrontCamera: isFront,
+          isCapturingFront: capturingFront,
         );
       }
 
       setState(() {
-        _detectedPose = pose;
         _alignmentResult = result;
-        _imageSize = Size(image.width.toDouble(), image.height.toDouble());
       });
 
       _updateGoodTimer(result.state);
@@ -559,183 +557,233 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen>
     );
   }
 
+  Color get _borderColor {
+    switch (_alignmentResult.state) {
+      case AlignmentState.good:
+        return const Color(0xFF34C759);
+      case AlignmentState.partial:
+        return const Color(0xFFFFCC00);
+      case AlignmentState.poor:
+        return const Color(0xFFFF3B30);
+      case AlignmentState.none:
+        return Colors.white24;
+    }
+  }
+
+  String get _instructionText {
+    switch (_alignmentResult.state) {
+      case AlignmentState.none:
+        return capturingFront
+            ? 'Step back · full body in frame · face camera'
+            : 'Turn sideways · full body in frame';
+      case AlignmentState.poor:
+        return 'Move back until head & feet are visible';
+      case AlignmentState.partial:
+        return 'Almost — make sure feet are in frame';
+      case AlignmentState.good:
+        return 'Hold still…';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          _cameraPreview(),
-          // ── Human silhouette image overlay ──────────────────────────────
-          // Place your exact body outline as  assets/human_exact.png
-          // (transparent background, white/light stroke).
-          // Colour shifts red → yellow → green as ML Kit alignment improves;
-          // opacity pulses when the user is perfectly aligned.
-          IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _pulseAnim,
-              builder: (_, __) {
-                final isGood = _alignmentResult.state == AlignmentState.good;
-                final guideColor = _alignmentResult.state.color;
-                final opacity = isGood ? _pulseAnim.value * 0.65 : 0.50;
-
-                return SizedBox.expand(
-                  child: Center(
-                    child: ColorFiltered(
-                      colorFilter: ColorFilter.mode(
-                        guideColor.withValues(alpha: opacity),
-                        BlendMode.srcIn,
-                      ),
-                      child: Image.asset(
-                        'assets/human_exact.png',
-                        fit: BoxFit.contain,
-                        height: MediaQuery.of(context).size.height * 0.85,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          // ── Live ML Kit skeleton dots + lines overlay ─────────────────
-          if (_detectedPose != null && _imageSize != Size.zero)
-            IgnorePointer(
-              child: CustomPaint(
-                painter: PoseSkeletonPainter(
-                  pose: _detectedPose!,
-                  imageSize: _imageSize,
-                  isFrontCamera: _cams != null &&
-                      activeCameraIndex < _cams!.length &&
-                      _cams![activeCameraIndex].lensDirection ==
-                          CameraLensDirection.front,
-                  color: _alignmentResult.state.color,
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          // Alignment instruction banner at top
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 52),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: Container(
-                      key: ValueKey(_alignmentResult.state),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: _alignmentResult.state.color,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _alignmentResult.state.instruction,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (_alignmentResult.state != AlignmentState.none) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              '${(_alignmentResult.score * 100).round()}%',
-                              style: TextStyle(
-                                color: _alignmentResult.state.color,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Angle label at bottom centre
-          Positioned(
-            bottom: 180,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              child: Center(
-                child: Text(
-                  capturingFront ? 'FRONT' : 'SIDE',
-                  style: TextStyle(
-                    color: _alignmentResult.state.color.withValues(alpha: 0.80),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 2.5,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (countdown > 0)
-            Center(
-              child: Text(
-                "$countdown",
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 70,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          SafeArea(
-            child: Column(
+      body: SafeArea(
+        child: Column(
+          children: [
+            // ── Top bar ───────────────────────────────────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
+                ),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.photo_library,
+                          color: Colors.white, size: 28),
+                      onPressed: _pickFromGallery,
+                      tooltip: 'Pick from gallery',
                     ),
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.photo_library,
-                              color: Colors.white, size: 28),
-                          onPressed: _pickFromGallery,
-                          tooltip: 'Pick from gallery',
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.cameraswitch,
-                              color: Colors.white, size: 32),
-                          onPressed: switchCamera,
-                        ),
-                      ],
+                    IconButton(
+                      icon: const Icon(Icons.cameraswitch,
+                          color: Colors.white, size: 32),
+                      onPressed: switchCamera,
                     ),
                   ],
                 ),
-                const Spacer(),
-                _controls(),
               ],
             ),
-          ),
-        ],
+
+            // ── Camera area ───────────────────────────────────────────────
+            Expanded(
+              child: AnimatedBuilder(
+                animation: _pulseAnim,
+                builder: (_, child) {
+                  final isGood = _alignmentResult.state == AlignmentState.good;
+                  final borderWidth = isGood ? 3.0 + _pulseAnim.value * 2 : 3.0;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: _borderColor,
+                        width: borderWidth,
+                      ),
+                    ),
+                    child: child,
+                  );
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _cameraPreview(),
+
+                    // Instruction pill — shows specific hint
+                    Positioned(
+                      top: 12,
+                      left: 16,
+                      right: 16,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: Container(
+                          key: ValueKey(_alignmentResult.hint),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _borderColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  _alignmentResult.hint.isNotEmpty
+                                      ? _alignmentResult.hint
+                                      : _instructionText,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Mini silhouette thumbnail — pose reference in corner
+                    Positioned(
+                      bottom: 44,
+                      right: 10,
+                      child: Container(
+                        width: 52,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.25),
+                            width: 1,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SvgPicture.asset(
+                              capturingFront
+                                  ? 'assets/human_guide.svg'
+                                  : 'assets/human_guide_side.svg',
+                              height: 80,
+                              colorFilter: const ColorFilter.mode(
+                                Colors.white,
+                                BlendMode.srcIn,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              capturingFront ? 'FRONT' : 'SIDE',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.7),
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Step label — bottom centre
+                    Positioned(
+                      bottom: 12,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            capturingFront
+                                ? 'STEP 1 OF 2 — FRONT'
+                                : 'STEP 2 OF 2 — SIDE',
+                            style: TextStyle(
+                              color: _borderColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Countdown
+                    if (countdown > 0)
+                      Center(
+                        child: Text(
+                          '$countdown',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 80,
+                            fontWeight: FontWeight.bold,
+                            shadows: [
+                              Shadow(blurRadius: 8, color: Colors.black),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
+            // ── Controls ─────────────────────────────────────────────────
+            _controls(),
+          ],
+        ),
       ),
     );
   }

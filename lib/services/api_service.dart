@@ -13,13 +13,9 @@ import 'package:http/http.dart' as http;
 class ApiService {
   // ── 1. Set your deployed backend URL here once and forget about IPs ──────
   //    Leave as empty string while still in local dev.
-  static const _deployedUrl = '';          // e.g. 'https://tailfit.onrender.com'
+  static const _deployedUrl = 'http://147.93.27.118';  // production server
 
   // ── 2. Local dev fallbacks (only used when _deployedUrl is empty) ─────────
-  // Both desktop and physical device use 127.0.0.1 because:
-  //   - Desktop: backend runs locally
-  //   - Physical Android: `adb reverse tcp:8000 tcp:8000` tunnels 127.0.0.1:8000
-  //     on the device to the PC's port 8000 over USB — no IP needed.
   static const _localDesktop = 'http://127.0.0.1:8000';
   static const _localMobile  = 'http://127.0.0.1:8000';
 

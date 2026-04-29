@@ -1,149 +1,118 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 6 176 506" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 520" fill="none">
   <!--
-    Full-body human silhouette outline — front standing pose.
-    ViewBox: 200 × 560  (width × height)
-    All shapes are STROKE only, no fill, so they work as a transparent guide.
-    Designed for 8-head-proportion figure (each head ≈ 70 units tall).
+    Full-body human silhouette — arms stretched out (~45° from body).
+    Designed to match the reference pose used for body measurement capture.
   -->
 
-  <!-- ═══════════════════════════════════════════════════════
-       HEAD  (circle, top centred)
-       Centre: (100, 38)   radius: 30
-  ═══════════════════════════════════════════════════════ -->
-  <circle cx="100" cy="38" r="30"
+  <!-- HEAD -->
+  <circle cx="100" cy="36" r="28"
           stroke="white" stroke-width="3" stroke-linecap="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       NECK
-       From head base → shoulder line
-  ═══════════════════════════════════════════════════════ -->
-  <!-- Left neck edge -->
-  <path d="M 91 67 L 88 92" stroke="white" stroke-width="3" stroke-linecap="round"/>
-  <!-- Right neck edge -->
-  <path d="M 109 67 L 112 92" stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <!-- NECK -->
+  <path d="M 92 63 L 90 88" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 108 63 L 110 88" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       TORSO (left side)
-       Shoulder → armpit curve → waist narrow → hip flare → crotch
-  ═══════════════════════════════════════════════════════ -->
+  <!-- TORSO left -->
   <path d="
-    M 88 92
-    L 48 97
-    C 38 97, 29 103, 27 115
-    C 24 128, 26 145, 28 162
-    C 34 170, 38 195, 57 208
-    C 62 215, 68 238, 68 252
-    L 68 265
+    M 90 88
+    L 54 93
+    C 44 94, 35 100, 33 112
+    C 30 126, 32 143, 34 158
+    C 40 167, 44 190, 62 203
+    C 67 210, 72 233, 72 248
+    L 72 262
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       TORSO (right side — mirror)
-  ═══════════════════════════════════════════════════════ -->
+  <!-- TORSO right -->
   <path d="
-    M 112 92
-    L 152 97
-    C 162 97, 171 103, 173 115
-    C 176 128, 174 145, 172 162
-    C 166 170, 162 195, 143 208
-    C 138 215, 132 238, 132 252
-    L 132 265
+    M 110 88
+    L 146 93
+    C 156 94, 165 100, 167 112
+    C 170 126, 168 143, 166 158
+    C 160 167, 156 190, 138 203
+    C 133 210, 128 233, 128 248
+    L 128 262
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       CROTCH (horizontal line connecting inner legs)
-  ═══════════════════════════════════════════════════════ -->
-  <path d="M 68 265 C 75 280, 125 280, 132 265"
-        stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <!-- CROTCH -->
+  <path d="M 72 262 C 80 278, 120 278, 128 262"
+        stroke="white" stroke-width="2.5" stroke-linecap="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       LEFT ARM
-  ═══════════════════════════════════════════════════════ -->
-  <!-- Outer edge: shoulder tip → elbow → wrist -->
+  <!-- LEFT ARM — stretched out at ~45° from body -->
+  <!-- Outer edge -->
   <path d="
-    M 48 97
-    C 36 110, 17 147, 14 175
-    C 12 190, 14 215, 18 228
+    M 54 93
+    C 42 108, 22 140, 10 168
+    C 4 184, 4 208, 6 224
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Inner edge: armpit → elbow inner → wrist inner -->
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Inner edge -->
   <path d="
-    M 27 115
-    C 26 138, 33 168, 36 187
-    C 38 202, 40 218, 42 228
+    M 33 112
+    C 30 136, 26 162, 24 186
+    C 22 202, 22 216, 24 224
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <!-- Wrist cap -->
-  <path d="M 18 228 C 20 233, 40 233, 42 228"
-        stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 6 224 C 7 230, 24 230, 24 224"
+        stroke="white" stroke-width="2.5" stroke-linecap="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       RIGHT ARM (mirror)
-  ═══════════════════════════════════════════════════════ -->
+  <!-- RIGHT ARM — mirror -->
   <path d="
-    M 152 97
-    C 164 110, 183 147, 186 175
-    C 188 190, 186 215, 182 228
+    M 146 93
+    C 158 108, 178 140, 190 168
+    C 196 184, 196 208, 194 224
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="
-    M 173 115
-    C 174 138, 167 168, 164 187
-    C 162 202, 160 218, 158 228
+    M 167 112
+    C 170 136, 174 162, 176 186
+    C 178 202, 178 216, 176 224
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <!-- Wrist cap -->
-  <path d="M 182 228 C 180 233, 160 233, 158 228"
-        stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 194 224 C 193 230, 176 230, 176 224"
+        stroke="white" stroke-width="2.5" stroke-linecap="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       LEFT LEG
-  ═══════════════════════════════════════════════════════ -->
-  <!-- Outer edge: hip → knee → ankle -->
+  <!-- LEFT LEG -->
   <path d="
-    M 57 208
-    C 52 230, 46 265, 46 300
-    C 46 330, 48 358, 50 385
-    C 52 408, 52 430, 52 460
-    L 52 490
+    M 62 203
+    C 57 226, 52 262, 52 298
+    C 52 328, 54 356, 56 383
+    C 58 406, 58 428, 58 458
+    L 58 488
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Inner edge: groin → knee inner → ankle inner -->
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="
-    M 68 265
-    C 70 295, 72 325, 72 355
-    C 72 385, 70 415, 70 445
-    L 70 490
+    M 72 262
+    C 74 292, 76 322, 76 352
+    C 76 382, 74 412, 74 442
+    L 74 488
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Ankle / foot cap -->
-  <path d="M 52 490 L 70 490"
-        stroke="white" stroke-width="3" stroke-linecap="round"/>
-  <!-- Foot (slight taper) -->
-  <path d="M 52 490 C 47 497, 46 505, 48 510 L 72 510 C 74 505, 73 497, 70 490"
-        stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 58 488 L 74 488" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 58 488 C 53 496, 52 504, 54 510 L 76 510 C 78 504, 77 496, 74 488"
+        stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- ═══════════════════════════════════════════════════════
-       RIGHT LEG (mirror)
-  ═══════════════════════════════════════════════════════ -->
+  <!-- RIGHT LEG -->
   <path d="
-    M 143 208
-    C 148 230, 154 265, 154 300
-    C 154 330, 152 358, 150 385
-    C 148 408, 148 430, 148 460
-    L 148 490
+    M 138 203
+    C 143 226, 148 262, 148 298
+    C 148 328, 146 356, 144 383
+    C 142 406, 142 428, 142 458
+    L 142 488
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="
-    M 132 265
-    C 130 295, 128 325, 128 355
-    C 128 385, 130 415, 130 445
-    L 130 490
+    M 128 262
+    C 126 292, 124 322, 124 352
+    C 124 382, 126 412, 126 442
+    L 126 488
   "
-  stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 148 490 L 130 490"
-        stroke="white" stroke-width="3" stroke-linecap="round"/>
-  <path d="M 148 490 C 153 497, 154 505, 152 510 L 128 510 C 126 505, 127 497, 130 490"
-        stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 142 488 L 126 488" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 142 488 C 147 496, 148 504, 146 510 L 124 510 C 122 504, 123 496, 126 488"
+        stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
