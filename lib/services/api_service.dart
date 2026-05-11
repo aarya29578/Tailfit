@@ -3,6 +3,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
@@ -216,17 +219,40 @@ class ApiService {
     required double height,
     required String heightUnit,
   }) async {
+    // Compress to max 1080px — phone captures are 8-12MP and slow the backend.
+    final compFront = await _compressImage(front);
+    final compSide  = await _compressImage(side);
+
     final files = {
-      "front": front,
-      "side": side,
+      "front": compFront,
+      "side":  compSide,
     };
 
     final fields = {
-      "height": height.toString(),
+      "height":      height.toString(),
       "height_unit": heightUnit,
     };
 
     return _multipartUploadMultiple("/api/v1/measure/two", files, fields);
+  }
+
+  /// Resizes image to max 1080px on longest side and re-encodes at 85% quality.
+  /// Falls back to original file if compression fails.
+  static Future<File> _compressImage(File file) async {
+    try {
+      final dir    = await getTemporaryDirectory();
+      final target = p.join(dir.path, 'comp_${p.basename(file.path)}');
+      final result = await FlutterImageCompress.compressAndGetFile(
+        file.absolute.path,
+        target,
+        minWidth:  1080,
+        minHeight: 1080,
+        quality:   85,
+      );
+      return result != null ? File(result.path) : file;
+    } catch (_) {
+      return file;
+    }
   }
 
   // --------------------------------------------------------------

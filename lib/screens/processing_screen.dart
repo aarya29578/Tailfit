@@ -20,6 +20,7 @@ class ProcessingScreen extends StatefulWidget {
 
 class _ProcessingScreenState extends State<ProcessingScreen> {
   String msg = "Processing...";
+  bool _hasError = false;
 
   @override
   void initState() {
@@ -59,7 +60,7 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
         );
 
         if (response == null) {
-          setState(() => msg = "Server returned no response.");
+          setState(() { msg = "No response from server.\nCheck your connection and try again."; _hasError = true; });
           return;
         }
 
@@ -132,9 +133,9 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
       // -------------------------------------------------------------
       String? imagePath;
 
-      if (args is String)
+      if (args is String) {
         imagePath = args;
-      else if (args is Map && args["imagePath"] is String) {
+      } else if (args is Map && args["imagePath"] is String) {
         imagePath = args["imagePath"];
       }
 
@@ -167,21 +168,63 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
         ),
       );
     } catch (e) {
-      setState(() => msg = "Error: $e");
+      setState(() {
+        msg = e.toString().contains('SocketException') || e.toString().contains('Connection')
+            ? "Can't reach server.\nCheck your internet connection."
+            : "Something went wrong.\nPlease try again.";
+        _hasError = true;
+      });
+      debugPrint('[Processing] error: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.primaryBlue.withOpacity(0.1),
-      body: Center(
-        child: Text(
-          msg,
-          style: AppTheme.h2,
-          textAlign: TextAlign.center,
+      backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.05),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: _hasError ? _buildError() : _buildLoading(),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLoading() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircularProgressIndicator(color: AppTheme.primaryBlue),
+        const SizedBox(height: 24),
+        Text(msg, style: AppTheme.h2, textAlign: TextAlign.center),
+      ],
+    );
+  }
+
+  Widget _buildError() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.error_outline, size: 56, color: Colors.redAccent),
+        const SizedBox(height: 20),
+        Text(msg,
+            style: AppTheme.bodyLarge.copyWith(color: Colors.redAccent),
+            textAlign: TextAlign.center),
+        const SizedBox(height: 32),
+        ElevatedButton.icon(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back),
+          label: const Text('Go Back & Retry'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryBlue,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -11,8 +11,10 @@ dependencies:
     sdk: flutter
   
   # Camera & Image
-  camera: ^0.10.5+9
+  camera: ^0.11.4
+  camera_android_camerax: ^0.6.30
   image_picker: ^1.0.7
+  flutter_image_compress: ^2.1.0
   path_provider: ^2.1.2
   path: ^1.9.0
   
