@@ -13,7 +13,7 @@ import 'package:http/http.dart' as http;
 class ApiService {
   // ── 1. Set your deployed backend URL here once and forget about IPs ──────
   //    Leave as empty string while still in local dev.
-  static const _deployedUrl = 'http://147.93.27.118';  // production server
+  static const _deployedUrl = 'http://147.93.27.118:8000';  // production server
 
   // ── 2. Local dev fallbacks (only used when _deployedUrl is empty) ─────────
   static const _localDesktop = 'http://127.0.0.1:8000';
