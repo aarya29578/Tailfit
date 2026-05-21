@@ -41,7 +41,7 @@ def _serialize(doc: dict) -> dict:
 
 @router.post("", response_model=MeasurementOut)
 async def create(payload: MeasurementIn, uid: str = Depends(current_user_id)):
-    doc = payload.model_dump()
+    doc = payload.dict()
     doc["user_id"]    = ObjectId(uid)
     doc["created_at"] = datetime.utcnow()
     result = await db().measurements.insert_one(doc)
@@ -49,7 +49,7 @@ async def create(payload: MeasurementIn, uid: str = Depends(current_user_id)):
     return _serialize(doc)
 
 
-@router.get("", response_model=list[MeasurementOut])
+@router.get("", response_model=list)
 async def list_all(uid: str = Depends(current_user_id), limit: int = 50):
     cursor = db().measurements.find({"user_id": ObjectId(uid)}).sort("created_at", -1).limit(limit)
     docs = await cursor.to_list(length=limit)

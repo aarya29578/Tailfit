@@ -10,16 +10,19 @@ from auth_utils import current_user_id
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 
+from typing import Optional
+
+
 class Settings(BaseModel):
     unit:          str  = Field("cm",  description="cm | inches")
     language:      str  = Field("en",  description="en | hi | es | ...")
     notifications: bool = True
-    gender:        str | None = None       # male | female | other
-    height_cm:     float | None = None
-    name:          str | None = None
+    gender:        Optional[str]   = None  # male | female | other
+    height_cm:     Optional[float] = None
+    name:          Optional[str]   = None
 
 
-DEFAULTS = Settings().model_dump()
+DEFAULTS = Settings().dict()
 
 
 @router.get("", response_model=Settings)
@@ -34,10 +37,9 @@ async def get_settings(uid: str = Depends(current_user_id)):
 
 @router.put("", response_model=Settings)
 async def update_settings(payload: Settings, uid: str = Depends(current_user_id)):
-    data = payload.model_dump()
     await db().settings.update_one(
         {"user_id": ObjectId(uid)},
-        {"$set": data},
+        {"$set": payload.dict()},
         upsert=True,
     )
     return payload
