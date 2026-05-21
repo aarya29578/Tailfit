@@ -153,11 +153,13 @@ class AlignmentCalculator {
       return const AlignmentResult(state: AlignmentState.none, score: 0);
     }
 
-    final headOk  = nose != null && scale(nose).dy < canvasSize.height * 0.50;
+    // More lenient thresholds — the previous values were too strict and the
+    // border stayed red even when the user was clearly in frame.
+    final headOk  = nose != null && scale(nose).dy < canvasSize.height * 0.55;
     final ankle   = lAnkle ?? rAnkle;
     final knee    = lKnee  ?? rKnee;
-    final feetOk  = ankle != null && scale(ankle).dy > canvasSize.height * 0.60;
-    final kneesOk = knee  != null && scale(knee).dy  > canvasSize.height * 0.55;
+    final feetOk  = ankle != null && scale(ankle).dy > canvasSize.height * 0.55;
+    final kneesOk = knee  != null && scale(knee).dy  > canvasSize.height * 0.50;
 
     double centreX;
     if (nose != null) {
@@ -167,11 +169,11 @@ class AlignmentCalculator {
     } else {
       centreX = 0.5;
     }
-    final centred = centreX > 0.15 && centreX < 0.85;
+    final centred = centreX > 0.10 && centreX < 0.90;
 
     String centreHint = '';
-    if (centreX <= 0.15) centreHint = 'Step right — you\'re off to one side';
-    if (centreX >= 0.85) centreHint = 'Step left — you\'re off to one side';
+    if (centreX <= 0.10) centreHint = 'Step right — you\'re off to one side';
+    if (centreX >= 0.90) centreHint = 'Step left — you\'re off to one side';
 
     if (headOk && feetOk && centred) {
       return const AlignmentResult(state: AlignmentState.good,    score: 1.0, hint: 'Hold still…');

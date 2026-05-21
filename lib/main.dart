@@ -35,6 +35,8 @@ import 'services/api_service.dart';
 import 'package:provider/provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/measurement_provider.dart';
+import 'providers/settings_provider.dart';
+import 'services/http_auth_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,8 +46,9 @@ void main() async {
     await Firebase.initializeApp();
   } catch (_) {}
 
-  // Load backend URL if saved
+  // Load backend URL and restore JWT session if any
   await ApiService.init();
+  await HttpAuthService.instance.load();
 
   // Make status bar transparent
   SystemChrome.setSystemUIOverlayStyle(
@@ -60,6 +63,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => MeasurementProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
       ],
       child: const TailrFitApp(),
     ),

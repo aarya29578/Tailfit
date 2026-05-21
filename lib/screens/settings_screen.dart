@@ -6,6 +6,7 @@ import '../core/constants/app_constants.dart';
 import '../widgets/custom_card.dart';
 import '../services/api_service.dart';
 import '../providers/auth_provider.dart';
+import '../providers/settings_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -72,6 +73,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // ── Preference pickers ────────────────────────────────────────────────────
+  String _languageLabel(String code) {
+    switch (code) {
+      case 'hi': return 'Hindi';
+      case 'es': return 'Spanish';
+      case 'fr': return 'French';
+      case 'ar': return 'Arabic';
+      default:   return 'English';
+    }
+  }
+
+  Future<void> _pickUnit(SettingsProvider s) async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text('Measurement Units', style: TextStyle(fontWeight: FontWeight.bold))),
+            const Divider(height: 1),
+            RadioListTile(
+              title: const Text('Centimeters (cm)'),
+              value: 'cm',
+              groupValue: s.unit,
+              onChanged: (v) => Navigator.pop(ctx, v),
+            ),
+            RadioListTile(
+              title: const Text('Inches'),
+              value: 'inches',
+              groupValue: s.unit,
+              onChanged: (v) => Navigator.pop(ctx, v),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (pick != null) await s.setUnit(pick);
+  }
+
+  Future<void> _pickLanguage(SettingsProvider s) async {
+    const languages = {'en': 'English', 'hi': 'Hindi', 'es': 'Spanish', 'fr': 'French', 'ar': 'Arabic'};
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text('Language', style: TextStyle(fontWeight: FontWeight.bold))),
+            const Divider(height: 1),
+            ...languages.entries.map((e) => RadioListTile(
+              title: Text(e.value),
+              value: e.key,
+              groupValue: s.language,
+              onChanged: (v) => Navigator.pop(ctx, v),
+            )),
+          ],
+        ),
+      ),
+    );
+    if (pick != null) await s.setLanguage(pick);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -125,31 +188,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // Preferences Section
               Text('Preferences', style: AppTheme.h3),
               const SizedBox(height: AppConstants.spacingL),
-              CustomCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    _SettingsOption(
-                      icon: Icons.straighten,
-                      title: 'Measurement Units',
-                      subtitle: 'Centimeters (cm)',
-                      onTap: () {},
-                    ),
-                    const Divider(height: 1),
-                    _SettingsOption(
-                      icon: Icons.language,
-                      title: 'Language',
-                      subtitle: 'English',
-                      onTap: () {},
-                    ),
-                    const Divider(height: 1),
-                    _SettingsOption(
-                      icon: Icons.notifications_outlined,
-                      title: 'Notifications',
-                      subtitle: 'Enabled',
-                      onTap: () {},
-                    ),
-                  ],
+              Consumer<SettingsProvider>(
+                builder: (ctx, settings, _) => CustomCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _SettingsOption(
+                        icon: Icons.straighten,
+                        title: 'Measurement Units',
+                        subtitle: settings.unit == 'inches' ? 'Inches' : 'Centimeters (cm)',
+                        onTap: () => _pickUnit(settings),
+                      ),
+                      const Divider(height: 1),
+                      _SettingsOption(
+                        icon: Icons.language,
+                        title: 'Language',
+                        subtitle: _languageLabel(settings.language),
+                        onTap: () => _pickLanguage(settings),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(AppConstants.radiusM),
+                          ),
+                          child: const Icon(
+                            Icons.notifications_outlined,
+                            color: AppTheme.primaryBlue,
+                          ),
+                        ),
+                        title: const Text('Notifications'),
+                        subtitle: Text(settings.notifications ? 'Enabled' : 'Disabled'),
+                        trailing: Switch(
+                          value: settings.notifications,
+                          activeColor: AppTheme.primaryBlue,
+                          onChanged: (v) => settings.setNotifications(v),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: AppConstants.spacingXL),

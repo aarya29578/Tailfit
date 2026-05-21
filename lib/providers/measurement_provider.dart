@@ -1,41 +1,87 @@
-import 'package:flutter/material.dart';
+// lib/providers/measurement_provider.dart
+//
+// MongoDB/HTTP-backed measurement provider. Replaces the old Firebase impl.
+// Keeps the same public API so screens (history, manual entry, processing,
+// results) don't need changes beyond what's already in place.
+
 import 'dart:io';
+import 'package:flutter/material.dart';
+
 import '../models/measurement_model.dart';
-import '../services/firebase_service.dart';
 import '../services/api_service.dart';
-import '../services/scale_service.dart';
+import '../services/http_auth_service.dart';
+import '../services/http_data_service.dart';
 import '../services/pdf_service.dart';
+import '../services/scale_service.dart';
 
 class MeasurementProvider with ChangeNotifier {
-  final FirebaseService _firebaseService = FirebaseService();
-  final ApiService _apiService = ApiService.instance;
-  final PdfService _pdfService = PdfService();
+  final HttpDataService _data = HttpDataService.instance;
+  final ApiService     _apiService = ApiService.instance;
+  final PdfService     _pdfService = PdfService();
 
   List<MeasurementModel> _measurements = [];
-  MeasurementModel? _currentMeasurement;
+  MeasurementModel?      _currentMeasurement;
   List<MeasurementModel> _recentMeasurements = [];
   bool _isLoading = false;
   bool _isHistoryLoading = false;
   String? _error;
   double _processingProgress = 0.0;
 
-  List<MeasurementModel> get measurements => _measurements;
-  MeasurementModel? get currentMeasurement => _currentMeasurement;
-  List<MeasurementModel> get recentMeasurements => _recentMeasurements;
-  bool get isLoading => _isLoading;
-  bool get isHistoryLoading => _isHistoryLoading;
-  String? get error => _error;
+  List<MeasurementModel> get measurements        => _measurements;
+  MeasurementModel?      get currentMeasurement  => _currentMeasurement;
+  List<MeasurementModel> get recentMeasurements  => _recentMeasurements;
+  bool   get isLoading          => _isLoading;
+  bool   get isHistoryLoading   => _isHistoryLoading;
+  String? get error             => _error;
   double get processingProgress => _processingProgress;
 
+  // ── Conversion helpers ─────────────────────────────────────────────────────
+  MeasurementModel _toModel(SavedMeasurement s) {
+    final values = <String, MeasurementValue>{};
+    s.measurements.forEach((k, v) {
+      if (v is num) {
+        values[k] = MeasurementValue(
+          value: v.toDouble(),
+          unit: s.unit,
+          confidence: (s.confidences[k] as num?)?.toDouble(),
+        );
+      }
+    });
+    return MeasurementModel(
+      id: s.id,
+      userId: HttpAuthService.instance.user?.id ?? '',
+      gender: '',
+      referenceObject: s.source == 'ai' ? 'two_angle' : (s.source == 'ocr' ? 'ocr_scan' : 'manual_entry'),
+      measurements: values,
+      createdAt: s.createdAt,
+      source: _sourceFromString(s.source),
+    );
+  }
+
+  MeasurementSource _sourceFromString(String s) {
+    switch (s) {
+      case 'ai': return MeasurementSource.ai;
+      case 'ocr': return MeasurementSource.ocr;
+      default: return MeasurementSource.manual;
+    }
+  }
+
+  Map<String, dynamic> _serializeMeasurements(Map<String, MeasurementValue> m) =>
+      m.map((k, v) => MapEntry(k, v.value));
+
+  Map<String, dynamic> _serializeConfidences(Map<String, MeasurementValue> m) =>
+      m.map((k, v) => MapEntry(k, v.confidence ?? 1.0));
+
+  // ── Load ───────────────────────────────────────────────────────────────────
   Future<void> loadMeasurements(String userId) async {
     _isHistoryLoading = true;
     notifyListeners();
     try {
-      _measurements = await _firebaseService.getUserMeasurements(userId);
-      _isHistoryLoading = false;
-      notifyListeners();
+      final list = await _data.listMeasurements(limit: 100);
+      _measurements = list.map(_toModel).toList();
     } catch (e) {
       _error = e.toString();
+    } finally {
       _isHistoryLoading = false;
       notifyListeners();
     }
@@ -45,17 +91,17 @@ class MeasurementProvider with ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      _recentMeasurements =
-          await _firebaseService.getRecentMeasurements(userId);
-      _isLoading = false;
-      notifyListeners();
+      final list = await _data.listMeasurements(limit: 5);
+      _recentMeasurements = list.map(_toModel).toList();
     } catch (e) {
       _error = e.toString();
+    } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
+  // ── AI measurement (processes image + saves) ──────────────────────────────
   Future<bool> processImageMeasurement({
     required File imageFile,
     required String userId,
@@ -68,62 +114,60 @@ class MeasurementProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // Step 1: Upload image (10%)
-      _processingProgress = 0.1;
-      notifyListeners();
-
-      String imageUrl =
-          await _firebaseService.uploadImage(imageFile, userId, 'measurement');
-
-      // Step 2: Process with AI (60%)
       _processingProgress = 0.3;
       notifyListeners();
 
-      Map<String, dynamic> result = await _apiService.processBodyMeasurement(
+      final result = await _apiService.processBodyMeasurement(
         imageFile: imageFile,
         scaleMmPerPixel: ScaleService.instance.mmPerPixel ?? 0.0,
       );
 
-      // Step 3: Parse results
-      Map<String, MeasurementValue> measurements = {};
-      result['measurements'].forEach((key, value) {
-        measurements[key] = MeasurementValue.fromJson(value);
+      final Map<String, MeasurementValue> measurements = {};
+      (result['measurements'] as Map?)?.forEach((key, value) {
+        measurements[key as String] = MeasurementValue.fromJson(value);
       });
 
-      // Step 4: Save to database (30%)
-      _processingProgress = 0.9;
+      _processingProgress = 0.8;
       notifyListeners();
 
+      // Persist to MongoDB if signed in
+      String savedId = '';
+      if (HttpAuthService.instance.isAuthenticated) {
+        final saved = await _data.saveMeasurement(
+          source: 'ai',
+          measurements: _serializeMeasurements(measurements),
+          confidences: _serializeConfidences(measurements),
+          unit: 'cm',
+        );
+        savedId = saved.id;
+      }
+
       _currentMeasurement = MeasurementModel(
-        id: '',
+        id: savedId,
         userId: userId,
         gender: gender,
         referenceObject: referenceObject,
         measurements: measurements,
-        imageUrl: imageUrl,
         createdAt: DateTime.now(),
         source: MeasurementSource.ai,
       );
 
-      String measurementId =
-          await _firebaseService.saveMeasurement(_currentMeasurement!);
-      _currentMeasurement = _currentMeasurement!.copyWith(id: measurementId);
-      // Refresh recent list so Home screen updates immediately
-      await loadRecentMeasurements(userId);
+      if (HttpAuthService.instance.isAuthenticated) {
+        await loadRecentMeasurements(userId);
+      }
 
       _processingProgress = 1.0;
-      _isLoading = false;
-      notifyListeners();
-
       return true;
     } catch (e) {
       _error = e.toString();
+      return false;
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return false;
     }
   }
 
+  // ── Manual / OCR save ─────────────────────────────────────────────────────
   Future<bool> saveManualMeasurement({
     required String userId,
     required String gender,
@@ -132,65 +176,78 @@ class MeasurementProvider with ChangeNotifier {
     String? clientName,
   }) async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
-
     try {
+      final sourceStr = source == MeasurementSource.ocr ? 'ocr' : 'manual';
+
+      String savedId = '';
+      if (HttpAuthService.instance.isAuthenticated) {
+        final saved = await _data.saveMeasurement(
+          source: sourceStr,
+          measurements: _serializeMeasurements(measurements),
+          confidences: _serializeConfidences(measurements),
+          unit: 'cm',
+          notes: clientName,
+        );
+        savedId = saved.id;
+      } else {
+        _error = 'Please sign in to save measurements.';
+        return false;
+      }
+
       _currentMeasurement = MeasurementModel(
-        id: '',
+        id: savedId,
         userId: userId,
         gender: gender,
-        referenceObject:
-            source == MeasurementSource.ocr ? 'ocr_scan' : 'manual_entry',
+        referenceObject: source == MeasurementSource.ocr ? 'ocr_scan' : 'manual_entry',
         measurements: measurements,
         createdAt: DateTime.now(),
         source: source,
         clientName: clientName,
       );
 
-      String measurementId =
-          await _firebaseService.saveMeasurement(_currentMeasurement!);
-      _currentMeasurement = _currentMeasurement!.copyWith(id: measurementId);
-      // Refresh recent list so Home screen updates immediately
       await loadRecentMeasurements(userId);
-
-      _isLoading = false;
-      notifyListeners();
       return true;
     } catch (e) {
       _error = e.toString();
+      return false;
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return false;
     }
   }
 
+  // ── Manual comparison: store locally on current measurement only ──────────
   Future<bool> addManualComparison(
     String measurementId,
     Map<String, MeasurementValue> manualMeasurements,
   ) async {
-    try {
-      MeasurementModel? measurement =
-          await _firebaseService.getMeasurement(measurementId);
-      if (measurement != null) {
-        MeasurementModel updated = MeasurementModel(
-          id: measurement.id,
-          userId: measurement.userId,
-          gender: measurement.gender,
-          referenceObject: measurement.referenceObject,
-          measurements: measurement.measurements,
-          manualMeasurements: manualMeasurements,
-          imageUrl: measurement.imageUrl,
-          pdfUrl: measurement.pdfUrl,
-          createdAt: measurement.createdAt,
-          source: measurement.source,
-        );
+    if (_currentMeasurement == null) return false;
+    _currentMeasurement = MeasurementModel(
+      id: _currentMeasurement!.id,
+      userId: _currentMeasurement!.userId,
+      gender: _currentMeasurement!.gender,
+      referenceObject: _currentMeasurement!.referenceObject,
+      measurements: _currentMeasurement!.measurements,
+      manualMeasurements: manualMeasurements,
+      imageUrl: _currentMeasurement!.imageUrl,
+      pdfUrl: _currentMeasurement!.pdfUrl,
+      createdAt: _currentMeasurement!.createdAt,
+      source: _currentMeasurement!.source,
+    );
+    notifyListeners();
+    return true;
+  }
 
-        await _firebaseService.updateMeasurement(updated);
-        _currentMeasurement = updated;
-        notifyListeners();
-        return true;
-      }
-      return false;
+  // ── Delete ─────────────────────────────────────────────────────────────────
+  Future<bool> deleteMeasurement(String id) async {
+    try {
+      await _data.deleteMeasurement(id);
+      _measurements.removeWhere((m) => m.id == id);
+      _recentMeasurements.removeWhere((m) => m.id == id);
+      notifyListeners();
+      return true;
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -198,6 +255,7 @@ class MeasurementProvider with ChangeNotifier {
     }
   }
 
+  // ── PDF (unchanged) ────────────────────────────────────────────────────────
   Future<File?> generatePDF(MeasurementModel measurement, dynamic user) async {
     try {
       return await _pdfService.generateMeasurementPDF(
@@ -219,21 +277,6 @@ class MeasurementProvider with ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
-  }
-
-  MeasurementModel copyWith({String? id}) {
-    return MeasurementModel(
-      id: id ?? _currentMeasurement!.id,
-      userId: _currentMeasurement!.userId,
-      gender: _currentMeasurement!.gender,
-      referenceObject: _currentMeasurement!.referenceObject,
-      measurements: _currentMeasurement!.measurements,
-      manualMeasurements: _currentMeasurement!.manualMeasurements,
-      imageUrl: _currentMeasurement!.imageUrl,
-      pdfUrl: _currentMeasurement!.pdfUrl,
-      createdAt: _currentMeasurement!.createdAt,
-      source: _currentMeasurement!.source,
-    );
   }
 }
 

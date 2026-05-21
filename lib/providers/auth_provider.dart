@@ -1,10 +1,11 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/user_model.dart';
-import '../services/firebase_service.dart';
+import '../services/http_auth_service.dart';
 
+/// MongoDB/HTTP-backed auth provider. Replaces the old Firebase implementation.
 class AuthProvider with ChangeNotifier {
-  final FirebaseService _firebaseService = FirebaseService();
+  final HttpAuthService _auth = HttpAuthService.instance;
+
   UserModel? _user;
   bool _isLoading = false;
   String? _error;
@@ -18,176 +19,97 @@ class AuthProvider with ChangeNotifier {
     _init();
   }
 
-  /// Listens to Firebase auth state changes (no Firestore calls here).
-  void _init() {
-    try {
-      _firebaseService.authStateChanges.listen(
-        (user) {
-          if (!_isLoading) {
-            _user = user;
-            notifyListeners();
-          }
-        },
-        onError: (e) {
-          debugPrint('authStateChanges error: $e');
-          notifyListeners();
-        },
-      );
-    } catch (e) {
-      // Firebase not configured — app runs in offline/skip-auth mode.
-      debugPrint('Firebase unavailable: $e');
+  Future<void> _init() async {
+    await _auth.load();
+    final u = _auth.user;
+    if (u != null) {
+      _user = _toModel(u);
+      notifyListeners();
     }
   }
 
-  // ── Sign In ──────────────────────────────────────────────────────────────
+  UserModel _toModel(AuthUser u) => UserModel(
+        uid: u.id,
+        email: u.email,
+        name: u.name,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
 
+  // ── Sign In ──────────────────────────────────────────────────────────────
   Future<bool> signIn(String email, String password) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
-
     try {
-      _user = await _firebaseService.signInWithEmail(email, password);
-      _isLoading = false;
-      notifyListeners();
-      return _user != null;
-    } on FirebaseAuthException catch (e) {
-      _error = _mapAuthError(e);
-      _isLoading = false;
-      notifyListeners();
+      final u = await _auth.login(email: email.trim(), password: password);
+      _user = _toModel(u);
+      return true;
+    } catch (e) {
+      _error = e.toString();
       return false;
-    } catch (e, stack) {
-      debugPrint('signIn error: $e\n$stack');
-      _error = 'Something went wrong. Please try again.';
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return false;
     }
   }
 
   // ── Register ─────────────────────────────────────────────────────────────
-
-  Future<bool> register(
-    String email,
-    String password,
-    String name, {
-    String? phone,
-  }) async {
+  Future<bool> register(String email, String password, String name,
+      {String? phone}) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
-
     try {
-      // Step 1: Firebase Auth (throws FirebaseAuthException on failure)
-      _user = await _firebaseService.registerWithEmail(
-        email,
-        password,
-        name,
-        phone: phone,
+      final u = await _auth.signup(
+        email: email.trim(),
+        password: password,
+        name: name.trim(),
       );
-
-      // Step 2: Firestore write (never fail the user if this fails)
-      if (_user != null) {
-        try {
-          await _firebaseService.saveUserToFirestore(_user!);
-        } catch (e) {
-          debugPrint('Firestore profile save failed (non-critical): $e');
-        }
-      }
-
-      _isLoading = false;
-      notifyListeners();
-      return _user != null;
-    } on FirebaseAuthException catch (e) {
-      _error = _mapAuthError(e);
-      _isLoading = false;
-      notifyListeners();
+      _user = _toModel(u);
+      return true;
+    } catch (e) {
+      _error = e.toString();
       return false;
-    } catch (e, stack) {
-      debugPrint('register error: $e\n$stack');
-      // If auth actually created the user, don't block them
-      if (_user != null) {
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      }
-      _error = 'Something went wrong. Please try again.';
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return false;
     }
   }
 
-  // ── Sign Out ─────────────────────────────────────────────────────────────
+  // ── Forgot Password ──────────────────────────────────────────────────────
+  /// Returns the reset token (dev mode). In production this would be emailed.
+  /// Throws on failure; caller should catch.
+  Future<String?> sendPasswordReset(String email) =>
+      _auth.forgotPassword(email.trim());
 
+  Future<void> resetPassword(String token, String newPassword) =>
+      _auth.resetPassword(token: token, newPassword: newPassword);
+
+  // ── Sign Out ─────────────────────────────────────────────────────────────
   Future<void> signOut() async {
-    await _firebaseService.signOut();
+    await _auth.signOut();
     _user = null;
     notifyListeners();
   }
 
-  // ── Profile ──────────────────────────────────────────────────────────────
-
+  // ── Profile (no-op stubs for compatibility with old code) ────────────────
   Future<void> updateProfile(UserModel updatedUser) async {
-    try {
-      await _firebaseService.updateUserProfile(updatedUser);
-      _user = updatedUser;
-      notifyListeners();
-    } on Exception catch (e) {
-      _error = e.toString();
-      notifyListeners();
-    }
+    _user = updatedUser;
+    notifyListeners();
   }
 
-  Future<UserModel?> getUserData() =>
-      _firebaseService.getUserProfile(_user?.uid ?? '');
+  Future<UserModel?> getUserData() async => _user;
 
   bool _isProfileLoading = false;
   bool get isProfileLoading => _isProfileLoading;
 
   Future<void> loadUserProfile() async {
-    if (_user == null) return;
-    _isProfileLoading = true;
-    notifyListeners();
-    try {
-      final profile = await _firebaseService.getUserProfile(_user!.uid);
-      if (profile != null) _user = profile;
-    } catch (e) {
-      debugPrint('loadUserProfile error: $e');
-    }
-    _isProfileLoading = false;
-    notifyListeners();
+    // No-op: profile data lives on the server and is loaded at login time.
   }
 
   void clearError() {
     _error = null;
     notifyListeners();
-  }
-
-  // ── Error Mapping ────────────────────────────────────────────────────────
-
-  static String _mapAuthError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'user-not-found':
-        return 'No account found with this email.';
-      case 'wrong-password':
-        return 'Incorrect password. Please try again.';
-      case 'invalid-credential':
-        return 'Invalid email or password.';
-      case 'email-already-in-use':
-        return 'An account already exists with this email.';
-      case 'invalid-email':
-        return 'Please enter a valid email address.';
-      case 'weak-password':
-        return 'Password is too weak. Use at least 6 characters.';
-      case 'user-disabled':
-        return 'This account has been disabled. Contact support.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please try again later.';
-      case 'network-request-failed':
-        return 'Network error. Check your internet connection.';
-      default:
-        return e.message ?? 'Authentication failed. Please try again.';
-    }
   }
 }
