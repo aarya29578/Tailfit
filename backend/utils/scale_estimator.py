@@ -131,32 +131,15 @@ def estimate_scale_from_landmarks(
         return None  # pose failed
 
     mean_px_height = sum(px_heights) / len(px_heights)
-    scale_h = (height_cm * 10.0) / mean_px_height
-    conf_h = 0.6  # baseline confidence
+    # MediaPipe's NOSE landmark is roughly 8% below top of head, so
+    # nose-to-ankle ≈ 0.92 × total height. Apply correction so mm_per_px
+    # reflects true scale.
+    NOSE_TO_ANKLE_FRACTION = 0.92
+    effective_height_mm = height_cm * NOSE_TO_ANKLE_FRACTION * 10.0
+    scale_h = effective_height_mm / mean_px_height
+    conf_h = 0.9  # height + landmarks is very reliable
 
-    # ---------------------------
-    # OPTIONAL A4 BOOST
-    # ---------------------------
-    scale_a4 = None
-    conf_a4 = 0.0
-
-    if front_image is not None and front_landmarks:
-        la = _find_landmark(front_landmarks, LANDMARK_INDEX_ANKLES[0])
-        ra = _find_landmark(front_landmarks, LANDMARK_INDEX_ANKLES[1])
-        foot_y = max(
-            (la["y_px"] if la else 0),
-            (ra["y_px"] if ra else 0),
-        )
-        scale_a4, conf_a4 = detect_a4_relaxed(front_image, foot_y)
-
-    # ---------------------------
-    # FUSION (NEVER FAILS)
-    # ---------------------------
-    if scale_a4 and conf_a4 > 0.3:
-        fused_scale = (scale_h * conf_h + scale_a4 * conf_a4) / (conf_h + conf_a4)
-        fused_conf = min(1.0, conf_h + conf_a4)
-    else:
-        fused_scale = scale_h
-        fused_conf = conf_h
-
-    return fused_scale, fused_conf
+    # A4 paper detection was disabled — it was misfiring on bright clothing
+    # (e.g. white shirts) and dragging the scale to wrong values. Height-based
+    # scale is reliable enough without it.
+    return scale_h, conf_h
