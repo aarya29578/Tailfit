@@ -162,17 +162,22 @@ def compute_measurements_two_angle(
     results["shoulder_cm"] = shoulder_cm
     reliability["shoulder_cm"] = 0.9
 
-    # 2. Bicep -------------------------------------------------------------
+    # 2. Bicep — scan a small region around mid-upper-arm only -----------
+    # Edge detection here often picks up the sleeve/torso interface giving
+    # inflated values, so use a tight clamp and prefer anthropometric.
     bicep_cm = None
     if lel:
         cy = (lsh["y_px"] + lel["y_px"]) / 2
         cx = (lsh["x_px"] + lel["x_px"]) / 2
-        fw, fc, lr = scan_width(ef, cx, cy, biacromial_px * 0.30)
-        if fw and 3 < px_to_cm(fw) < 22:
-            bicep_cm = round(ellipse_circumference(px_to_cm(fw) * 10) / 10, 2)
-            reliability["bicep_cm"] = round(fc, 2)
-            if lr: debug_draw_line(debug_img, cy, lr[0], lr[1], "BICEP")
-    if bicep_cm is None or bicep_cm > height_cm * 0.22 or bicep_cm < height_cm * 0.10:
+        # Tight scan range — arm width should be much less than 1/5 of shoulder span
+        fw, fc, lr = scan_width(ef, cx, cy, biacromial_px * 0.18)
+        if fw:
+            w_cm = px_to_cm(fw)
+            if 5 < w_cm < 11:  # realistic bicep diameter (5-11 cm)
+                bicep_cm = round(ellipse_circumference(w_cm * 10) / 10, 2)
+                reliability["bicep_cm"] = round(fc, 2)
+                if lr: debug_draw_line(debug_img, cy, lr[0], lr[1], "BICEP")
+    if bicep_cm is None or bicep_cm < 22 or bicep_cm > 42:
         bicep_cm = round(height_cm * 0.175, 2)
         reliability["bicep_cm"] = 0.5
     results["bicep_cm"] = bicep_cm
